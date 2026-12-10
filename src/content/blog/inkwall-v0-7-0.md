@@ -103,12 +103,12 @@ mode, or replay a HAR file of your own traffic.
 
 ## Latency
 
-What inspecting adds through each proxy, measured with `make kind-response-load` on 0.7.0-rc.1: 8
-concurrent clients, 20 s per run after a 3 s warm-up, `GET` of an nginx HTML page of about 1 KB or
-15 KB, through each proxy with a `Block`-mode policy, against the same proxy without one (the
-standalone proxy: against the app directly). One kind node (Kubernetes v1.34.11), one replica of
-each proxy, the client on the same machine: a laptop with a 12-thread Intel Core i7-1255U and
-15 GiB. Added p50 / p99:
+What inspecting adds through each proxy, measured on 0.7.0-rc.1 with `make kind-response-load`: a
+kind cluster of one node (Kubernetes v1.34.11) on a 12-thread laptop (Intel Core i7-1255U, 15 GiB),
+one replica of each proxy, and 8 closed-loop clients on the host for 20 s after a 3 s warm-up, each
+sending `GET` for an nginx HTML page of about 1 KB or 15 KB, through each proxy with a `Block`-mode
+policy, against the same proxy without one (the standalone proxy: against the app directly). Added
+p50 / p99:
 
 | Proxy | Requests inspected, 1 KB | 15 KB | Responses inspected too, 1 KB | 15 KB |
 |---|---|---|---|---|
@@ -119,16 +119,15 @@ each proxy, the client on the same machine: a laptop with a 12-thread Intel Core
 | Raw Envoy | +4.21 / +10.27 ms | +4.35 / +9.91 ms | +7.73 / +15.63 ms | +37.85 / +52.92 ms |
 | `inkwall-engine proxy` | +2.70 / +6.22 ms | +2.81 / +6.85 ms | +5.05 / +10.35 ms | +35.72 / +49.48 ms |
 
-Each engine peaked at 99 to 110 MiB. These numbers are higher than the ones we published for
-0.6.0 on the same laptop, so we checked whether 0.7.0 is slower: we ran the Envoy Gateway
-measurement for 0.6.4 and for 0.7.0-rc.1 the same way, one after the other, and they match within
-the noise (requests inspected: +4.29 / +9.38 ms for 0.6.4 and +4.38 / +9.24 ms for 0.7.0-rc.1 on
-the 1 KB page; +4.37 / +9.24 ms and +4.56 / +9.03 ms on the 15 KB page). The difference from 0.6.0's
-numbers is the machine on that day, not the release. That comparison covers Envoy Gateway only, and
-a laptop running kind is not a production cluster: treat the table as the order of magnitude, and
-measure on your own nodes. Inspecting a response reads its body before the client gets any of it,
-so turn it on only for the routes that can leak, and raise the policy's `timeout` with
-`responses.maxBytes`.
+Inspecting requests adds about 3 to 8 ms at p50, depending on the proxy, and each engine peaked at
+99 to 110 MiB. These are higher than the figures we published for 0.6.0; the difference comes from
+the measurement, not the release. v0.6.4, measured the same way on the same day, matched
+0.7.0-rc.1 through Envoy Gateway, requests inspected: +4.29 / +9.38 ms against +4.38 / +9.24 ms
+on the 1 KB page, and +4.37 / +9.24 ms against +4.56 / +9.03 ms on the 15 KB page. The method and
+the table are on [How it works](/docs/how-it-works/#measured). A laptop running kind isn't a
+production cluster: take the table as an order of magnitude, and measure on your own nodes.
+Inspecting a response reads its body before the client gets any of it, so turn it on only for the
+routes that can leak, and raise the policy's `timeout` with `responses.maxBytes`.
 
 ## The 24-hour soak
 
