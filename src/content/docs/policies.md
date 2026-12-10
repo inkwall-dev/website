@@ -247,8 +247,8 @@ message of a gRPC response and its status message, is then inspected on its own,
 mode one that leaks ends the stream; the client keeps the events before it. HAProxy doesn't send a
 streamed body, so on its Ingresses such a policy is `ResponsesNotInspected`.
 
-Inspecting a response reads its body before the client gets any of it: about 1 ms per KiB of HTML,
-so a 15 KB page took about 15 ms more through every proxy
+Inspecting a response reads its body before the client gets any of it: about 2 ms per KiB of HTML,
+so a 15 KB page took about 33 ms more through every proxy
 ([measured](/docs/how-it-works/#measured)). Turn it on for the routes that can leak, raise
 `timeout` with `maxBytes`, and measure first
 ([response inspection](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/design/0006-adapter-protocols.md#response-inspection-v040)).

@@ -40,7 +40,7 @@ policy's `Programmed` message says so for each Ingress HAProxy serves.
   installing or upgrading Inkwall. Since 0.6.0, on Traefik v3.7 or later, the operator's
   `inkwall-waf` middleware is a chain of a Buffering middleware (`inkwall-waf-body`, which bounds
   request bodies at 10 MiB + 1) and the ForwardAuth (`inkwall-waf-auth`), which takes Traefik's
-  added latency from about 8 ms to 1.3 ms; upgrade Traefik and its CRDs together. Traefik never
+  added latency about six times in 0.6.0's measurement; upgrade Traefik and its CRDs together. Traefik never
   sends the engine a response, so policies with `responses.inspect` are `ResponsesNotInspected` on
   its routes: to inspect responses behind Traefik, put the standalone engine in front of the app.
 - **Envoy Gateway** (since v0.3.0, v1.9): `HTTPRoute` routes. The engine joins the Envoy pods through
