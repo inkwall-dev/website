@@ -1,25 +1,278 @@
 ---
 title: Upgrading
-description: Upgrade from 0.5.x to 0.6.0, from 0.5.3 to 0.5.4, from 0.5.1 to 0.5.2, from 0.5.0 to 0.5.1, from 0.4.x to 0.5.0, from 0.4.2 to 0.4.3, from 0.4.1 to 0.4.2, from 0.4.0 to 0.4.1, from 0.3.3 to 0.3.4, from 0.3.2 to 0.3.3, from 0.2.2 to 0.2.3, from 0.3.x to 0.4.0, from 0.3.1 to 0.3.2, from 0.3.0 to 0.3.1, and from 0.2.x to 0.3.0, what to check first, what changes by itself, protecting HTTPRoutes, and how to roll back.
+description: Upgrade from 0.6.x to 0.7.0, from 0.6.3 to 0.6.4, from 0.6.2 to 0.6.3, from 0.6.1 to 0.6.2, from 0.5.x to 0.6.0, from 0.5.3 to 0.5.4, from 0.5.1 to 0.5.2, from 0.5.0 to 0.5.1, from 0.4.x to 0.5.0, from 0.4.2 to 0.4.3, from 0.4.1 to 0.4.2, from 0.4.0 to 0.4.1, from 0.3.3 to 0.3.4, from 0.3.2 to 0.3.3, from 0.2.2 to 0.2.3, from 0.3.x to 0.4.0, from 0.3.1 to 0.3.2, from 0.3.0 to 0.3.1, and from 0.2.x to 0.3.0, what to check first, what changes by itself, protecting HTTPRoutes, and how to roll back.
 order: 2
 ---
 
-The latest release is **0.6.0**, and the latest patch releases of the older lines are **0.5.4**
-and **0.4.3**, with the same security fixes. From any 0.5 release, upgrade straight to 0.6.0 as
-[below](#from-05x-to-060), or to 0.5.4 to stay on 0.5, as in
-[From 0.5.3 to 0.5.4](#from-053-to-054). From any 0.4 release, upgrade to 0.5.4 first, with
-`--version 0.5.4` in the commands of [From 0.4.x to 0.5.0](#from-04x-to-050), and read the 0.5
-sections; to stay on 0.4, upgrade to 0.4.3, as in [From 0.4.2 to 0.4.3](#from-042-to-043).
-0.6, 0.5 and 0.4 get fixes. 0.3 left support with 0.6.0 and is not patched for the advisories
-fixed in 0.6.0, 0.5.4 and 0.4.3: from any 0.3 release, upgrade to 0.4.3 first, with
-`--version 0.4.3` in the commands of [From 0.3.x to 0.4.0](#from-03x-to-040), read both sections,
-then upgrade onward.
+The latest release is **0.7.0**, and the latest patch releases of the older lines are **0.6.4**
+and **0.5.7**, with the same security fixes. Every upgrade takes the steps of
+[Every upgrade](#every-upgrade); read the section of the version you upgrade to first. From any
+0.6 release, upgrade straight to 0.7.0 as [below](#from-06x-to-070), or to 0.6.4 to stay on 0.6,
+as in [From 0.6.3 to 0.6.4](#from-063-to-064). From any 0.5 release, upgrade to 0.6.4 first, with
+`--version 0.6.4` in the commands of [From 0.5.x to 0.6.0](#from-05x-to-060), and read the 0.6
+sections; to stay on 0.5, upgrade to 0.5.7, which has the fixes of 0.6.2 to 0.6.4, the same way.
+0.7, 0.6 and 0.5 get fixes. 0.4 left support with 0.7.0: its last release, 0.4.6, has the fixes of
+0.6.4 too, and from any 0.4 release you upgrade to 0.5.7 first, with `--version 0.5.7` in the
+commands of [From 0.4.x to 0.5.0](#from-04x-to-050), read the 0.5 sections, then upgrade onward.
+0.3 left support with 0.6.0 and is not patched for the advisories fixed in 0.6.0, 0.5.4 and
+0.4.3: from any 0.3 release, upgrade to 0.4.6 first, with `--version 0.4.6` in the commands of
+[From 0.3.x to 0.4.0](#from-03x-to-040), read both sections, then upgrade onward.
 From any 0.2 release, upgrade to 0.3.0 first, as in
 [From 0.2.x to 0.3.0](#from-02x-to-030); to stay on 0.2, upgrade to 0.2.3, a security patch
 release, as in [From 0.2.2 to 0.2.3](#from-022-to-023). From 0.1.x, upgrade to 0.2.3 first, then
 to 0.3.0. The
 full guide is
-[`docs/upgrading.md`](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/upgrading.md).
+[`docs/upgrading.md`](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/upgrading.md).
+
+## Every upgrade
+
+For every minor or patch release, after reading its section:
+
+1. Upgrade the chart with the values you installed it with (`--reset-then-reuse-values` needs
+   Helm 3.14 or later). The chart upgrades the CRDs too (`crds.install`); if you install the CRDs
+   yourself, apply the new ones first:
+
+   ```sh
+   helm template inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version <version> \
+     --show-only templates/crds.yaml | kubectl apply --server-side -f -
+   helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version <version> \
+     --namespace inkwall-system --reset-then-reuse-values
+   ```
+
+2. Wait for the operator: `kubectl -n inkwall-system rollout status deployment/inkwall-operator`.
+3. Restart the proxies whose pods the Pod webhook injects, so they run the new engine: Traefik,
+   and the HAProxy Kubernetes Ingress Controller and Istio's ingress gateways if you run them
+   (`kubectl -n <traefik namespace> rollout restart deployment/<traefik>`). With
+   `InkwallConfig.spec.engine.rollout: Automatic`, the operator replaces those pods itself, one at
+   a time. The operator updates Envoy Gateway's and Istio Gateways' pods.
+4. Check: `helm -n inkwall-system list` shows the new chart version, `kubectl get wafpolicy -A`
+   shows the policies `Ready`, and `inkwallctl status` exits 0.
+
+If Argo CD or Flux installs the chart, change the chart version in Git instead
+([GitOps](/docs/gitops/)).
+
+## From 0.6.x to 0.7.0
+
+Upgrade as in [Every upgrade](#every-upgrade), trying it with `--dry-run` first:
+
+```sh
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
+  --namespace inkwall-system --reset-then-reuse-values --dry-run
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
+  --namespace inkwall-system --reset-then-reuse-values
+kubectl -n inkwall-system rollout status deployment/inkwall-operator
+kubectl -n <traefik namespace> rollout restart deployment/<traefik>
+```
+
+Upgrade the chart first (the CRD fields and the operator), then the engines. Until a pod runs the
+0.7.0 engine, a policy that uses a 0.7.0 field (`spec.rateLimits`, `spec.geo`,
+`spec.denyResponse`, `spec.llm`, `spec.body.grpcSchema`) is `Enforced=False`, `EnginesOutdated`,
+naming the field. A pinned engine image should carry its version in the tag
+(`:0.7.0@sha256:...`). **Rolling the operator back below 0.7.0 drops those fields without a
+word**: see [Rolling back to 0.6.x](#rolling-back-to-06x).
+
+### What's new in 0.7.0
+
+Nothing below changes a policy you have until you set the new fields.
+
+- **Rate limits** (`spec.rateLimits`, [Rate limits](/docs/rate-limits/)): over a limit, 429 with
+  `Retry-After`. With HAProxy configured by hand, add the 429 rules and `retry_after` to
+  `register-var-names` ([Proxies](/docs/proxies/)), or limited clients get 403. A SecLang rule that
+  denies with `status:429` now answers gRPC calls with `RESOURCE_EXHAUSTED` instead of
+  `UNAVAILABLE`.
+- **Geo blocking** (`spec.geo`, [Geo blocking](/docs/geo-blocking/)): a policy with `spec.geo` and
+  no country database (`InkwallConfig.spec.geo.database`) is `Enforced=False`,
+  `GeoDatabaseUnavailable`, and geo is skipped. Compiling a database takes up to about 100 MiB on
+  the leader. The chart's optional `geoipupdate` sidecar is v8.0.0, pinned by digest; with
+  `--reuse-values` the release keeps its `geo.geoipupdate.image`, so set it to take v8.
+- **Custom denial responses** (`WAFPolicy.spec.denyResponse`, and the default
+  `InkwallConfig.spec.engine.denyResponse`, [Denial responses](/docs/denial-responses/)): your own
+  HTML page or JSON document, with the request ID in it, in place of `Forbidden`, with
+  `Cache-Control: no-store` and a strict `Content-Security-Policy`. HAProxy routes keep HAProxy's
+  own denials. While an older engine runs a policy that sets one, or while the InkwallConfig sets
+  the default, the policy is `EnginesOutdated`. The engine's denials now carry `Content-Length`,
+  and the check API's answer has two new fields, `deny_content_type` and `deny_body`, set only for
+  a policy with a custom denial.
+- **LLM APIs** (`spec.llm`, [LLM APIs](/docs/llm-apis/)): OpenAI Chat, Responses and Embeddings,
+  and Anthropic Messages endpoints have their bodies read up to `llm.maxBodyBytes` (1 MiB) and
+  checked natively (model, prompt size, messages, output limit, roles, tools): 400, or 413 for the
+  size caps, in `Block` mode, reason `llm`. For a policy that adds it, **the rule sets stop reading
+  those endpoints' bodies** unless `ruleSetBody: Inspect`. Rule IDs 4,800,000 to 4,800,999 are
+  reserved for these checks, and the webhook now refuses SecLang rule sets that use them. Envoy
+  Gateway's and Istio's buffer is raised to `llm.maxBodyBytes` on such routes. Rate limits gain
+  `cost: LLMTokens`, which an older engine counts as 1 token a request.
+- **The HAProxy Kubernetes Ingress Controller 3.4** (the default of its chart since 1.55.0): 3.4
+  dropped config snippets, so each protected Ingress gets a `Backend` custom resource of the
+  controller's (`inkwall-waf-<ingress>`), named by its `haproxy.org/cr-backend`. The operator
+  tells each controller's release from its pods' image tag; one it can't tell, without the
+  controller's `Backend` CRD, leaves the policy `Programmed=False`, `ProxyVersionUnsupported`: say
+  the release in the pods' `waf.inkwall.dev/haproxy-controller-version` annotation. On 3.4 the
+  backend annotations of a protected Ingress don't apply, and an Ingress that names a `Backend` of
+  its own can't be protected. Upgrading the controller from 3.2 to 3.4 moves its Ingresses to the
+  `Backend`, and rolling back moves them back. **Security:** a `Backend` HAProxy rejects is set
+  aside, and the controller then serves the Ingress without the filter: the policy goes
+  `Programmed=False` (`Unverified`). Alert on `haproxy_rejected_custom_resource_generation` and on
+  policies that aren't `Ready` ([Proxies](/docs/proxies/#haproxy-controller-34)).
+- **gRPC messages with their schema** (`spec.body.grpcSchema`, [gRPC](/docs/grpc/)): a descriptor
+  set in a ConfigMap labeled `waf.inkwall.dev/rules=true`. A schema renames the fields it
+  describes (`ARGS:3.1` becomes `ARGS:user.name`), so exclusions by number stop matching, and the
+  webhook warns: move the policy to `Detect`, add the schema, read the events, rewrite the
+  exclusions, then go back to `Block`.
+- **Export of security events to SIEMs** (`spec.events.export`, [SIEM export](/docs/siem-export/)).
+  Nothing is exported until you add sinks. With the chart's egress NetworkPolicy, list each sink in
+  `networkPolicy.egress.extra`.
+- **An audit log of policy changes** ([The audit log](/docs/audit-log/)): each create, update and
+  delete of a `WAFPolicy`, `WAFRuleSet`, `ClusterWAFRuleSet`, `WAFIPList` or `InkwallConfig` is a
+  `"msg":"policy change"` line in the operator's log, with the user and the changed spec fields
+  (credentials redacted), a `Normal` Event on the object, and
+  `inkwall_operator_policy_changes_total`.
+- **`WAFIPList` has a status**: an `Accepted` condition (`InvalidEntries` for an entry that doesn't
+  parse) and an `Accepted` column in `kubectl get wafiplists`. The
+  [API compatibility](/docs/api-compatibility/) page says what may change in the API up to v1.0.0.
+
+### What changes by itself in 0.7.0
+
+- **The operator's memory limit is 1Gi** (was 512Mi), for the geo database, the control plane's
+  queue and the export buffer. An upgrade with `--reuse-values` keeps the release's values, so an
+  existing install stays at 512Mi: raise `operator.resources.limits.memory` before you add sinks or
+  a geo database. The `events` emptyDir grows by `events.export.diskMiB` (512 MiB by default), and
+  `operator.terminationGracePeriodSeconds` is set to 30.
+- **Envoy Gateway's routes are proven by the operator's probe**, as Istio's and HAProxy's are.
+  After the upgrade, a policy on an HTTPRoute that Envoy Gateway serves is `Programmed=False`,
+  `Unverified`, for the seconds until the probe has reached the engine on every Envoy pod. A route
+  whose Envoy doesn't run the filter stays `Unverified`, and one on an HTTPS listener that asks for
+  a client certificate is `NotProbeable`. With `responses.inspect`, the probe's response leg
+  reaches your app's backend, as through Istio. Through Istio too, an HTTPRoute on an HTTPS listener
+  whose Gateway validates client certificates is now `NotProbeable` instead of `Unverified`.
+- **The API shows its defaults**: `spec.timeout` defaults to `250ms` and `responses.streams` to
+  `Skip` on a policy, and the InkwallConfig's `spec.engine`, `spec.events` and their defaults
+  appear, `spec.engine.rollout: Manual` among them. Nothing behaves differently, but the timeout
+  goes into the bundle: every policy's `bundleVersion` moves to the operator's first bundle, and
+  policies are `Enforced=False` (`EnginesBehind`) for the seconds the engines take to load it.
+- **The validating webhooks see deletes** of every object, for the audit log. They fail open
+  (`failurePolicy: Ignore`), so deleting your own objects never needs the operator, and every
+  validating webhook is now `sideEffects: NoneOnDryRun`. With your own manifests, take the new
+  webhooks from the chart.
+- **The operator pod mounts the ServiceAccount's token in the operator's container only**, not in
+  the `geoipupdate` or any other sidecar. With your own manifests, do the same.
+- **New RBAC** with your own ClusterRoles (the chart's grant them): `update` on
+  `wafiplists/status`, and for the HAProxy controller 3.4, `get` on `ingress.v3.haproxy.org`
+  `globals` and on Services.
+- A WAFIPList without `spec.entries`, or an exclusion without `ruleIDs`, is still refused, with
+  `entries is required` or `ruleIDs is required` instead of `Required value`.
+
+The security fixes of 0.6.2, 0.6.3 and 0.6.4 are in 0.7.0 too: see
+[From 0.6.3 to 0.6.4](#from-063-to-064) and the two sections after it.
+
+### Deprecated in 0.7.0
+
+These still work and change nothing by themselves, but setting them draws a warning, and v1
+removes or refuses them; the v1.0 upgrade will refuse to start while some are set:
+
+- **`InkwallConfig.spec.engine.jsonDenials`**, for `spec.engine.denialFormat: JSON` (or `Text`).
+  `jsonDenials: true` with `denialFormat: Text` is refused.
+- **`ruleSets[].paranoiaLevel` and `ruleSets[].inboundAnomalyThreshold`**, for
+  `ruleSets[].crs.paranoiaLevel` and `crs.inboundAnomalyThreshold` (`crs: {paranoiaLevel: 2}`).
+  Setting one together with its new counterpart is refused. `inkwallctl migrate ingress-nginx`
+  writes the new fields, so what it writes needs the 0.7.0 CRDs.
+- **`WAFPolicy.spec.ruleSets[].ref.namespace`**: it could only name the policy's own namespace.
+  Bind a `ClusterWAFRuleSet` for rules several namespaces share.
+- **`InkwallConfig.spec.integrations[].adapter`**, which the operator never read: delete it.
+- **Repeats in lists v1 makes sets**: a path twice in `skip.paths` or `skip.bodyPaths`, a rule ID
+  twice in an exclusion's `ruleIDs`, a CIDR twice in a `WAFIPList`; and an exclusion's
+  `when.header` that isn't a header name. A `WAFIPList` of 10,000 entries fits etcd's limit only
+  without descriptions, so split longer lists.
+- **A `spec.integrations[].controller` that isn't a DNS label** (`Traefik`, `ingress_nginx`): no
+  integration has such a name, so the entry never did anything.
+
+`spec.controlPlane.enrollmentSecretRef.namespace` is now optional, meaning the operator's
+namespace, the only one it ever accepted.
+
+### Rolling back to 0.6.x
+
+0.6.x's CRDs don't have the fields 0.7.0 added: the API server drops them when it reads the
+objects, and may drop them from storage at the next write, with nothing in a status to say so.
+Before `helm rollback` (0.6's CRDs with it):
+
+- Move `ruleSets[].crs.paranoiaLevel` and `crs.inboundAnomalyThreshold` back to the binding's
+  `paranoiaLevel` and `inboundAnomalyThreshold`, or the policy runs the CRS at paranoia level 1
+  and threshold 5 again.
+- Replace the InkwallConfig's `engine.denialFormat: JSON` with `engine.jsonDenials: true`, or the
+  engines answer denials in text.
+- Set `spec.controlPlane.enrollmentSecretRef.namespace` (the operator's namespace) if the
+  InkwallConfig leaves it out: 0.6.x requires it, and refuses every update of an InkwallConfig
+  without it, the operator's included.
+- Note what else 0.7.0 added (`spec.rateLimits`, `spec.geo`, `spec.body.grpcSchema`, the
+  InkwallConfig's `spec.events.export`, ...): it is dropped without a word, and has to be set again
+  after upgrading to 0.7.0 again. Rolling back with a gRPC schema reads messages without it, so
+  name-based exclusions stop applying and more is denied, not less.
+- After a rollback with geo, remove the `inkwall-geo` Secrets the operator leaves behind:
+
+  ```sh
+  kubectl -n inkwall-system delete secret inkwall-geo
+  kubectl -n inkwall-system delete secret -l waf.inkwall.dev/bundle-chunk=inkwall-geo
+  ```
+
+Roll the CRDs back last.
+
+## From 0.6.3 to 0.6.4
+
+0.6.4 is a patch release with one security fix: upgrade as in [Every upgrade](#every-upgrade),
+with `--version 0.6.4`. The CRDs gain two InkwallConfig fields, so apply the new ones first if you
+install them yourself. 0.5.7 and 0.4.6 have the same fix; upgrade to them the same way.
+
+```sh
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.4 \
+  --namespace inkwall-system --reset-then-reuse-values
+kubectl -n inkwall-system rollout status deployment/inkwall-operator
+kubectl get wafpolicy -A
+```
+
+What changes by itself:
+
+- **A bundle too large holds back the largest shares' changes**, instead of every change, so one
+  namespace can no longer stop every other namespace's policy changes by filling the bundle
+  ([GHSA-9wfh-2m97-vrr5](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-9wfh-2m97-vrr5)).
+  Now the namespaces with the largest share of the bundle (`spec.bundle.namespaceShare` of the
+  InkwallConfig, 25% by default) keep their previous published versions, with `BundleTooLarge` in
+  their status, and the other namespaces' changes are published. `spec.bundle.clusterReserve`
+  (10% by default) keeps part of each size limit for cluster rule sets such as the CRS. The bundle
+  is also limited to 64 MiB raw, besides 7,200 KiB compressed. Watch the new
+  `InkwallBundleChangesHeld` and `InkwallNamespaceOverShare` alerts
+  ([Monitoring](/docs/monitoring/#the-bundles-size)).
+
+## From 0.6.2 to 0.6.3
+
+0.6.3 is a patch release with security fixes and no API change: upgrade as in
+[Every upgrade](#every-upgrade), with `--version 0.6.3`, and restart the proxies so their engines
+are 0.6.3. 0.5.6 and 0.4.5 have the same fixes.
+
+What changes by itself:
+
+- **Policies the engine can't compile are left out** of the bundle, with `InvalidSpec` or
+  `RuleSetsIncompatible` in their status, checked with the rule sets the bundle ships, so the
+  other policies keep reaching the engines; a previous version is kept only when it compiles with
+  them ([GHSA-4v7q-753g-p98h](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-4v7q-753g-p98h)).
+  After the upgrade, check `kubectl get wafpolicy -A` for policies that are now `Accepted=False`.
+- **gRPC message reading is hardened** (`body.grpcMessages: Inspect`): a UTF-8 field that also
+  parses as a nested message whose tags, lengths and numbers are all blank is read as one piece of
+  text
+  ([GHSA-vg43-8vv5-x822](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-vg43-8vv5-x822)),
+  and groups are read in linear time, inside the evaluation slots and deadline
+  ([GHSA-w6pv-4769-xr6f](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-w6pv-4769-xr6f)).
+
+## From 0.6.1 to 0.6.2
+
+0.6.2 is a patch release with one security fix in the engine and no API change: upgrade as in
+[Every upgrade](#every-upgrade), with `--version 0.6.2`, and restart the proxies so their engines
+are 0.6.2. 0.5.5 and 0.4.4 have the same fix.
+
+What changes by itself:
+
+- **gRPC messages: groups are read** (`body.grpcMessages: Inspect`). A field encoded as a protobuf
+  group (proto2 `group`, editions `DELIMITED`) is read as a nested message, with the same depth and
+  field limits; a malformed one gets `body.onOversize`. Before, its text wasn't read
+  ([GHSA-78c8-6gh2-87hw](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-78c8-6gh2-87hw)).
 
 ## From 0.5.x to 0.6.0
 
@@ -29,9 +282,9 @@ Gateways' pods themselves; with `InkwallConfig.spec.engine.rollout: Automatic` t
 restarts the pods it injects for you):
 
 ```sh
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.4 \
   --namespace inkwall-system --reset-then-reuse-values --dry-run
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.4 \
   --namespace inkwall-system --reset-then-reuse-values
 kubectl -n inkwall-system rollout status deployment/inkwall-operator
 kubectl -n <traefik namespace> rollout restart deployment/<traefik>
@@ -40,7 +293,7 @@ kubectl -n <traefik namespace> rollout restart deployment/<traefik>
 Restart the HAProxy controller and Istio's ingress gateways the same way. Until a pod runs the
 0.6.0 engine, a policy that uses a 0.6.0 field is `Enforced=False` (`EnginesOutdated`). If you
 install the CRDs yourself, apply 0.6.0's first, as in [From 0.4.x to 0.5.0](#from-04x-to-050)
-with `--version 0.6.1`.
+with `--version 0.6.4`.
 
 **With Traefik, upgrade Traefik and its CRDs together to v3.7 or later** to get its faster
 Middleware ([below](#what-changes-by-itself-in-060)); before v3.7 nothing changes for Traefik.
@@ -58,10 +311,10 @@ set them.
   naming the pods. A pinned `spec.engine.image` must be 0.6.0 or later. With HAProxy configured by
   hand, `inkwall-engine spoe --inspect-responses` and the new lines of `examples/haproxy/spoe.conf`
   and `haproxy.cfg`
-  ([responses](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/haproxy.md#responses)).
+  ([responses](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/haproxy.md#responses)).
 - **The standalone proxy inspects responses**: `inkwall-engine proxy --inspect-responses`, with at
   most `--max-held-response-bytes` (64 MiB) of bodies held at once
-  ([responses](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/standalone-proxy.md#responses)).
+  ([responses](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/standalone-proxy.md#responses)).
 - **Streamed responses, event by event**: `responses: {inspect: true, streams: Inspect}` inspects
   each Server-Sent Event and each message of a gRPC response on its own, through Envoy Gateway and
   Istio (`--response-streams inspect` for raw Envoy and the standalone proxy); in `Block` mode a
@@ -135,7 +388,7 @@ set them.
   leaving the pod crash-looping; an image whose tag isn't a release gets only the flags every
   release knows. The new `EngineConfigured` condition on the `InkwallConfig`, and a Warning Event,
   name the settings left out. Pin a custom build with its version in the tag
-  (`:0.6.1@sha256:...`).
+  (`:0.7.0@sha256:...`).
 
 The security fixes of 0.6.0, also in 0.5.4 and 0.4.3, change these:
 
@@ -168,7 +421,7 @@ The security fixes of 0.6.0, also in 0.5.4 and 0.4.3, change these:
   ([GHSA-9rmr-w4mp-34f3](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-9rmr-w4mp-34f3)).
   The operator rewrites the HAProxy Ingresses' snippets on its first reconcile. With HAProxy
   configured by hand, add the two rules after the engine's verdict
-  ([WebSocket](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/haproxy.md#websocket)):
+  ([WebSocket](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/haproxy.md#websocket)):
 
   ```haproxy
   http-request del-header upgrade unless { req.fhdr_cnt(upgrade) eq 1 } { req.fhdr(upgrade) -m str -i websocket }
@@ -273,7 +526,7 @@ What changes by itself:
 
 With HAProxy configured by hand, add the new rule of the example configuration before the
 fail-closed rule, and leave it out in detect mode
-([the complete haproxy.cfg](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/haproxy.md#the-complete-haproxycfg)):
+([the complete haproxy.cfg](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/haproxy.md#the-complete-haproxycfg)):
 
 ```haproxy
 http-request deny deny_status 413 if { var(txn.inkwall.error) -m int 3 259 }
@@ -878,5 +1131,5 @@ Roll back to 0.2.2 rather than 0.2.0 or 0.2.1, which are affected by GHSA-r5cq-6
 Upgrade to 0.2.2 first, then to 0.2.3 ([From 0.2.2 to 0.2.3](#from-022-to-023)). On the way, every `WAFPolicy` gets the finalizer `waf.inkwall.dev/unwire`
 (from 0.1.0), which matters if Argo CD or Flux manages them ([GitOps](/docs/gitops/)), and bundles
 past 900 KiB compressed are split into chunk Secrets, which 0.1.x can't read. The full guide's
-[0.1.x section](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/upgrading.md#from-01x-to-022)
+[0.1.x section](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/upgrading.md#from-01x-to-022)
 lists every change and how to roll back.

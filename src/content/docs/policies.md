@@ -1,6 +1,6 @@
 ---
 title: Policies
-description: WAFPolicy, the Core Rule Set's settings, exclusions, IP lists, rule sets, and how Inkwall validates them before they are saved.
+description: WAFPolicy and its fields, the Core Rule Set's settings, exclusions, IP lists, rule sets, and how Inkwall validates them before they are saved.
 order: 4
 ---
 
@@ -27,8 +27,9 @@ spec:
     paths: ["/health"]      # never inspected
   ruleSets:
   - ref: {kind: ClusterWAFRuleSet, name: owasp-crs-v4}
-    paranoiaLevel: 1
-    inboundAnomalyThreshold: 5
+    crs:
+      paranoiaLevel: 1
+      inboundAnomalyThreshold: 5
   - ref: {kind: WAFRuleSet, name: shop-custom}
   exclusions:               # turn a rule off where it causes false positives
   - ruleIDs: [942100]
@@ -47,9 +48,13 @@ spec:
 | `ruleSets` | The rules to run, in order; with no entry, the Core Rule Set with its defaults. The Core Rule Set's binding takes its own settings, `crs` ([below](#core-rule-set-settings)) |
 | `exclusions` | Rule IDs to turn off, everywhere or for a path, and for an argument, an argument's name, a cookie or a header ([below](#exclusions)). Since 0.4.1 and 0.3.3, an exclusion with a `path` applies only to a plain path (ASCII, without `%`, `;`, `\`, `//` or `.` and `..` segments), as skip paths do |
 | `ipLists` | `WAFIPList` objects whose clients are denied before any rule, or let through uninspected ([below](#ip-lists)) |
-| `body` | Whether bodies are inspected, how much of them, and what happens to larger ones; `grpcMessages: Inspect` reads the text in gRPC messages, and `grpc: Deny` refuses gRPC on routes that serve none ([gRPC](/docs/grpc/)) |
+| `body` | Whether bodies are inspected, how much of them, and what happens to larger ones; `grpcMessages: Inspect` reads the text in gRPC messages, `grpcSchema` (from 0.7.0) reads them with their schema, and `grpc: Deny` refuses gRPC on routes that serve none ([gRPC](/docs/grpc/)) |
 | `responses` | Whether the app's responses are inspected too, for data leaks ([below](#responses)) |
 | `webSocket` | The origins a WebSocket handshake may come from, and the headers it must have ([below](#websocket-handshakes)) |
+| `rateLimits` | From 0.7.0: how many requests a client may send to the policy's routes, answered with `429` ([Rate limits](/docs/rate-limits/)) |
+| `geo` | From 0.7.0: clients denied, or the only ones allowed, by country ([Geo blocking](/docs/geo-blocking/)) |
+| `llm` | From 0.7.0: checks and token limits for OpenAI-compatible and Anthropic API endpoints ([LLM APIs](/docs/llm-apis/)) |
+| `denyResponse` | From 0.7.0: an HTML page or a JSON document of your own for denied clients ([Denial responses](/docs/denial-responses/)) |
 
 ### IngressRoute targets
 
@@ -97,7 +102,7 @@ the bundle, but not wired (`ControllerUnsupported`). The proxy needs the Gateway
 - **Istio** (1.28 or later): its Gateway API implementation (on by default) and the Gateway API
   CRDs. The operator adds the engine to a Gateway's pods through the ConfigMap the Gateway names,
   and an `EnvoyFilter` sends the protected routes to it
-  ([Istio](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/istio.md)). Since 0.5.0, a
+  ([Istio](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/istio.md)). Since 0.5.0, a
   route is `Programmed` only once the operator's probe has passed through every gateway pod
   ([below](#status)).
 
@@ -118,7 +123,7 @@ The ingress gateway's pods (labelled `istio: ingressgateway`) get the engine fro
 when they are created: restart those that ran before Inkwall. Their filters are split over the
 `EnvoyFilter` objects `inkwall-istio-ingress-00` to `-31`, so thousands of VirtualServices fit
 under etcd's size limit. See
-[VirtualServices](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/istio.md#virtualservices).
+[VirtualServices](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/istio.md#virtualservices).
 
 ### Core Rule Set settings
 
@@ -129,17 +134,23 @@ outside its list. Since 0.5.0, the Core Rule Set's binding takes its own setting
 spec:
   ruleSets:
   - ref: {kind: ClusterWAFRuleSet, name: owasp-crs-v4}
-    paranoiaLevel: 1
     crs:
+      paranoiaLevel: 1
+      inboundAnomalyThreshold: 5
       allowedMethods: [GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS]
       allowedRequestContentTypes: [application/json, application/x-www-form-urlencoded, multipart/form-data]
       detectionParanoiaLevel: 2      # level 2's rules log, but never block
       outboundAnomalyThreshold: 4    # with responses.inspect: the score that blocks a response
 ```
 
+Since 0.7.0, every CRS setting is under `crs`: `ruleSets[].paranoiaLevel` and
+`ruleSets[].inboundAnomalyThreshold` are deprecated for `crs.paranoiaLevel` and
+`crs.inboundAnomalyThreshold`. The old fields still work, with a warning
+([Upgrading](/docs/upgrading/)).
+
 Both lists replace the Core Rule Set's: list every method and media type (`type/subtype`, without
 parameters) the application takes. `detectionParanoiaLevel` also runs the rules of the levels
-above `paranoiaLevel`, up to it, as log-only: their matches show in the events, but never block,
+above `crs.paranoiaLevel`, up to it, as log-only: their matches show in the events, but never block,
 so you see what they would catch before you raise `paranoiaLevel`.
 
 `allowedMethods` matters most for REST APIs: on the recorded traffic of an online shop with a REST
@@ -240,7 +251,7 @@ Inspecting a response reads its body before the client gets any of it: about 1 m
 so a 15 KB page took about 15 ms more through every proxy
 ([measured](/docs/how-it-works/#measured)). Turn it on for the routes that can leak, raise
 `timeout` with `maxBytes`, and measure first
-([response inspection](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/design/0006-adapter-protocols.md#response-inspection-v040)).
+([response inspection](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/design/0006-adapter-protocols.md#response-inspection-v040)).
 
 ### WebSocket handshakes
 
@@ -258,7 +269,7 @@ gets 403 before the upgrade in `Block` mode, and is logged with reason `websocke
 mode. `allowMissingOrigin: true` lets a client that sends no `Origin` through. The handshake's URL
 and headers are inspected by the rules through every proxy; the messages after the upgrade are not,
 except by the engine's own reverse proxy
-([WebSocket](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/websocket.md)).
+([WebSocket](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/websocket.md)).
 
 ### Engines too old for a policy
 

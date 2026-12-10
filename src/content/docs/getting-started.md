@@ -4,7 +4,7 @@ description: Install Inkwall with Helm, protect a Traefik or Envoy Gateway route
 order: 1
 ---
 
-> Inkwall v0.6.1 works with **Traefik** (`Ingress`, `IngressRoute` and Gateway API `HTTPRoute`
+> Inkwall v0.7.0 works with **Traefik** (`Ingress`, `IngressRoute` and Gateway API `HTTPRoute`
 > routes), **Envoy Gateway** and **Istio** (`HTTPRoute` routes, and Istio's `VirtualService`
 > routes), and the **HAProxy Kubernetes Ingress Controller** (`Ingress` routes); and, without the
 > operator, with an Envoy or HAProxy you configure yourself. What each one inspects is on
@@ -12,15 +12,15 @@ order: 1
 > `v1alpha1` and will change. Upgrading from 0.5.x? See [Upgrading](/docs/upgrading/).
 
 To try it on your laptop first, the
-[quickstart](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/quickstart.md) goes from
+[quickstart](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/quickstart.md) goes from
 nothing to a blocked attack in about five minutes, on a kind cluster with the released chart,
-Traefik and a demo app; [`examples/`](https://github.com/inkwall-dev/inkwall/tree/v0.6.1/examples)
+Traefik and a demo app; [`examples/`](https://github.com/inkwall-dev/inkwall/tree/v0.7.0/examples)
 has the same app behind Traefik, Envoy Gateway and Istio.
 
 ## Install
 
 ```sh
-helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.1 \
+helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
   --namespace inkwall-system --create-namespace
 kubectl -n inkwall-system rollout status deployment/inkwall-operator
 ```
@@ -105,7 +105,8 @@ Start in `Detect` mode, check the logs for false positives, tune them with
 by default. Behind a cloud load balancer, make sure the
 engine sees the [client's IP](/docs/client-ip/). Coming from ingress-nginx with ModSecurity?
 `inkwallctl migrate ingress-nginx` converts its annotations into policies: see
-[Migrating from ingress-nginx](/docs/migrating-from-ingress-nginx/).
+[Migrating from ingress-nginx](/docs/migrating-from-ingress-nginx/). Before production traffic
+depends on Inkwall, go through the [production checklist](/docs/production/).
 
 ## Verify the release
 
@@ -161,7 +162,7 @@ Each blocked or detected request logs one JSON line with the rule IDs and where 
 `:9480/metrics`. Since 0.6.0, in a container with a memory limit (`docker run --memory 256m`), the
 engine sets its Go memory limit to 90% of it. The proxy accepts only origin-form request targets (`GET /path`): an absolute-form
 target (`GET http://host/path`) or an invalid `Host` gets a 400. The guide,
-[running the engine without Kubernetes](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/standalone-proxy.md),
+[running the engine without Kubernetes](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/standalone-proxy.md),
 also covers the engine's `forward-auth`, `check`, `ext-proc` (Envoy's external processing API over
 gRPC) and `spoe` (HAProxy's SPOE) modes; see [Proxies](/docs/proxies/).
 

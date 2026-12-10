@@ -1,6 +1,6 @@
 ---
 title: gRPC
-description: What the engine inspects in a gRPC call, reading the text in its messages, long streams one message at a time, the server's messages, how a denied call is answered, gRPC through the standalone proxy, and refusing gRPC where none is served.
+description: What the engine inspects in a gRPC call, reading the text in its messages, reading them with their schema, long streams one message at a time, the server's messages, how a denied call is answered, gRPC through the standalone proxy, and refusing gRPC where none is served.
 order: 5.7
 ---
 
@@ -10,9 +10,10 @@ policy can have the text in their messages inspected too, a denied call is answe
 the standalone proxy speaks gRPC, and a policy can refuse gRPC on routes that serve none. From
 v0.6.0, through Envoy, a call's messages can be inspected one at a time as they arrive, so long
 streams and bidirectional calls work in `Block` mode, and what the server sends back can be
-inspected too. Before
+inspected too. From v0.7.0, messages can be read with their schema, so fields are read by their
+types and named by their paths. Before
 v0.3.1, the Core Rule Set denied every gRPC call in `Block` mode and logged it in `Detect` mode. The
-full guide is [`docs/grpc.md`](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/grpc.md).
+full guide is [`docs/grpc.md`](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/grpc.md).
 
 ## Which requests are gRPC calls
 
@@ -54,8 +55,16 @@ spec:
 
 - **What is read:** the body, up to `body.maxBytes`, as gRPC messages, each read as protobuf
   without its schema. A field whose bytes are UTF-8 is text (a control character read as a space);
-  a nested message is read as one, down to 16 levels; a binary field gives its runs of readable
-  characters. `grpc-encoding: gzip` is decompressed, up to 1 MiB per call.
+  a nested message is read as one, down to 16 levels, and so is a group (proto2 `group`, editions
+  `DELIMITED`) from v0.6.2, v0.5.5 and v0.4.4
+  ([GHSA-78c8-6gh2-87hw](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-78c8-6gh2-87hw));
+  a binary field gives its runs of readable characters. From v0.6.3, v0.5.6 and v0.4.5, a UTF-8
+  field that also parses as a nested message whose tags, lengths and numbers are all blank is read
+  as one piece of text too
+  ([GHSA-vg43-8vv5-x822](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-vg43-8vv5-x822)),
+  and groups are read in linear time, inside the evaluation slots and deadline
+  ([GHSA-w6pv-4769-xr6f](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-w6pv-4769-xr6f)).
+  `grpc-encoding: gzip` is decompressed, up to 1 MiB per call.
 - **What the rules see:** each text field as a form argument named by its field numbers (`2.1` is
   field 1 of the message in field 2). An attack in a field is denied as in a form, and an exclusion
   names one as any argument (`when: {argument: "2.1"}`).
@@ -68,6 +77,66 @@ spec:
 
 An engine before 0.4.0 ignores the field: the policy is `Enforced=False` (`EnginesOutdated`) while
 one runs it.
+
+## Messages with their schema
+
+From v0.7.0, a policy that inspects messages can read them with their schema: the
+[descriptor set](https://protobuf.dev/programming-guides/techniques/#self-description) of the
+application's `.proto` files. Fields are then read by their types and named by their paths
+(`ARGS:user.name`), not guessed and named by numbers (`ARGS:3.1`):
+
+```sh
+buf build -o orders.binpb                # or, with protoc:
+protoc --include_imports --descriptor_set_out=orders.binpb orders/v1/*.proto
+kubectl create configmap orders-schema --from-file=orders.binpb
+kubectl label configmap orders-schema waf.inkwall.dev/rules=true
+```
+
+```yaml
+spec:
+  body:
+    grpcMessages: Inspect # needed: a schema doesn't turn message reading on
+    grpcSchema:
+      configMapRef: {name: orders-schema, key: orders.binpb}
+```
+
+- **The ConfigMap** is in the policy's namespace, labeled `waf.inkwall.dev/rules=true` as a rule
+  set's is, and holds the set in `binaryData`, raw or gzipped: at most 1 MiB, 8 MiB gunzipped. The
+  set must include its imports (`buf build` does; `protoc` with `--include_imports`). One set per
+  policy: for several services, build one set from all of them.
+- **The operator** compiles the set into the signed bundle; engines never parse descriptors and
+  never fetch anything. A set that doesn't compile makes the policy `Accepted=False`
+  (`InvalidGRPCSchema`), and its previous version stays in force; a missing ConfigMap or key is
+  `InvalidRef`. Engines before 0.7.0 read every message without the schema, and the policy is
+  `Enforced=False` (`EnginesOutdated`).
+- **The method** is the call's path (`/orders.v1.Orders/Create`): its input type reads every
+  message of the call, buffered or [one at a time](#long-streams-one-message-at-a-time). A method
+  the set doesn't describe is read without the schema, never denied for it.
+- **Each field by its type:** a `string` is text, whatever its bytes; a `bytes` field is text when
+  it is UTF-8 of at least 8 bytes and at least 90% printable, and otherwise gives its runs of at
+  least 12 readable characters only; numbers, enums and bools give nothing; nested messages, map
+  entries (`labels.key`, `labels.value`) and groups are read by their types, down to 16 levels. A
+  `google.protobuf.Any` is read as the type its `type_url` names when the set has it.
+- **Every occurrence is read**, a field sent twice and each member of a `oneof`, within limits: a
+  message nested over 16 levels, with over 4,096 text fields, or too costly to read (64 bytes read
+  per byte of the message, or over 4 times its size in text) gets `body.onOversize`. A short
+  `bytes` field gives nothing, so text kept in one is best declared `string`.
+- **What the set doesn't describe is still read**, without it, and named by its number under its
+  parent (`user.7`). `inkwall_grpc_unknown_fields_total` counts such fields: a rising count means
+  the set is older than the application.
+- **Names** are the proto field names joined by dots, without indexes: every element of `items`
+  gives `items.sku`, so one exclusion covers them all (`when: {argument: items.sku}`).
+
+**Moving a policy to a schema** changes the names its exclusions match: `when: {argument: "3.1"}`
+no longer matches once that field is `user.name`. Put the policy in `Detect` mode, add the schema,
+read the events, rewrite the exclusions by name, then go back to `Block`. The webhook warns of an
+exclusion whose argument is only digits and dots on a policy with a schema.
+
+**False positives.** With the schema, `bytes` fields no longer give short runs of random bytes: in
+100,000 messages of four random 1 to 24 byte `bytes` fields, none was denied (without the schema,
+about 1 in 5,000 is). Turn it on in `Detect` mode first all the same; the design and the
+measurement are in
+[design 0013](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/design/0013-grpc-schemas.md).
 
 ## Long streams, one message at a time
 

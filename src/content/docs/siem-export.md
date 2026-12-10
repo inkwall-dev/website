@@ -1,0 +1,442 @@
+---
+title: SIEM export
+description: Export security events from the operator as OTLP or JSON, configure sinks, credentials, TLS, filters and retries, recipes for Splunk, Elastic, Loki, Datadog, Sumo Logic, Sentinel and syslog receivers, the event schema, buffering, security and checking it works.
+order: 6.7
+---
+
+From v0.7.0, the operator can export every blocked or detected request's security event to your
+SIEM or log pipeline, with no control plane: as OpenTelemetry logs (OTLP, over gRPC or HTTP) or as
+JSON over HTTP. The design is
+[0010](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/design/0010-siem-export.md). The
+full guide is
+[`docs/siem-export.md`](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/siem-export.md).
+
+## How it works
+
+- **From the operator, on every replica.** Each replica exports the events of the engines
+  connected to it. Engines get no egress and no credentials.
+- **Never in the way.** Export never slows a request, an engine or the control plane's forwarding.
+  A slow or down sink fills its replica's buffer, which drops the oldest events and counts them
+  (`inkwall_operator_events_export_dropped_total{reason="buffer_full"}`).
+- **At least once while the replica runs.** A replica resends what a sink hasn't accepted, from
+  memory or its disk buffer, also after a container restart. Events still buffered when a pod is
+  deleted are lost; the engines' logs keep them.
+- **Beside the control plane.** Both may run; a control plane can't add or change sinks.
+- **Redacted in the engine.** An exported event carries no more than the engine's log line: never
+  a body, a query string, a cookie or a credential. `spec.events.redact` applies to every
+  destination; a sink can only leave out more.
+
+## A first sink
+
+An [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) in the cluster is the
+general answer: it has exporters for almost every backend.
+
+```yaml
+apiVersion: waf.inkwall.dev/v1alpha1
+kind: InkwallConfig
+metadata:
+  name: default
+spec:
+  events:
+    export:
+      clusterName: prod-eu-1
+      sinks:
+        - name: collector
+          otlp:
+            endpoint: grpc://otel-collector.observability:4317
+          insecure: true          # plaintext, inside the cluster
+```
+
+The `EventsExported` condition says whether it works, within a minute:
+
+```sh
+kubectl get inkwallconfig default -o jsonpath='{.status.conditions[?(@.type=="EventsExported")]}'
+inkwallctl status
+```
+
+## Sinks
+
+At most 4 sinks, each with a unique `name` (a DNS label, used as the metrics' `sink` label). Each
+is `otlp` or `json`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `otlp.endpoint` | | `grpcs://host:port` (or `grpc://`) for OTLP over gRPC; an `https://` (or `http://`) URL for OTLP over HTTP with protobuf, used as is: give the whole path, usually `/v1/logs` |
+| `json.url` | | The `https://` (or `http://`) URL to POST to, with any path and query |
+| `json.urlSecretRef` | | `{name, key}`: the URL from a Secret instead, for intakes whose URL holds a token |
+| `json.framing` | `Lines` | `Lines`: one event per line (`application/x-ndjson`); `Array`: one JSON array (`application/json`) |
+| `compression` | `Gzip` | `Gzip` or `None` |
+| `insecure` | `false` | Allows a plaintext `http://` or `grpc://` endpoint |
+| `tls.caSecretRef` | system roots | A Secret whose `ca.crt` holds the CAs trusted for the server |
+| `tls.clientCertificateSecretRef` | | A `kubernetes.io/tls` Secret: a client certificate for mutual TLS |
+| `tls.serverName` | the host | The name checked in the server's certificate |
+| `headersSecretRef` | | A Secret whose keys are header names and values their values |
+| `batch.maxEvents` | 500 | Events per request, 1 to 1,000 |
+| `batch.maxDelay` | 5s | The longest an event waits for its request to fill, 100ms to 60s |
+| `batch.maxInFlight` | 4 | Requests sent before the first is answered, 1 to 4 |
+| `timeout` | 10s | One request's deadline, 1s to 60s |
+| `filter.actions` | both | `Deny`, `Log` |
+| `filter.policyNamespaces` | all | Only events of policies in these namespaces |
+| `omit` | none | `Snippets`, `ClientIP`, `UserAgent`, `RequestID` |
+
+`clusterName` names the cluster in every event, beside its ID (the `kube-system` Namespace's UID).
+
+### Credentials and TLS
+
+Credentials never go in the InkwallConfig, which is readable, often in Git, and sent to the control
+plane. They come from Secrets in the operator's namespace (`inkwall-system`), referenced by name.
+
+- **Headers.** `headersSecretRef` names a Secret whose keys are header names: bearer tokens, basic
+  auth and API keys alike. Over gRPC they are sent as lower-cased metadata. The transport's own
+  names are refused (`Host`, `Content-Type`, `Content-Length`, `Content-Encoding`,
+  `Transfer-Encoding`, `Connection`, `TE`, `Trailer`, `Upgrade`, `Proxy-*`, and for gRPC `grpc-*`
+  and `*-bin`).
+
+  ```sh
+  kubectl -n inkwall-system create secret generic splunk-hec \
+    --from-literal=Authorization='Splunk 1f2e...' \
+    --from-literal=X-Splunk-Request-Channel=7b2a5c3e-0d6f-4f3e-9a1b-2c4d6e8f0a1b
+  ```
+
+- **TLS** is 1.2 or later, and the server's certificate is always verified. A self-signed SIEM gets
+  its CA in `tls.caSecretRef`. Plaintext needs `insecure: true` and can't have `headersSecretRef`;
+  the `EventsExported` message names the plaintext sinks.
+- **Rotation.** A changed Secret takes effect without a restart: headers from the next request; a
+  changed CA, client certificate or URL with a new TLS handshake.
+- A missing Secret or key stops that sink only (`ExportConfigInvalid`).
+
+### Filters and what a sink leaves out
+
+- `filter.actions: [Deny]` keeps `Detect` mode's noise out of a SIEM that alerts.
+- `filter.policyNamespaces` sends only some teams' events, to their own SIEM. The policy must be in
+  the bundle the operator serves, so an engine can't borrow another team's policy; an event with no
+  policy goes only to sinks without this filter.
+- `omit` leaves out `Snippets` (keeping each match's rule and variable, not the up to 64 bytes
+  matched), `ClientIP`, `UserAgent` or `RequestID`, for a SIEM personal data shouldn't reach, or one
+  that only counts per rule.
+
+Filtered events aren't counted as dropped. A sink's changes also apply to events it hasn't sent
+yet, including those waiting for a retry.
+
+### Batching and retries
+
+A sink sends when `batch.maxEvents` events wait or `batch.maxDelay` has passed since the first,
+with up to `batch.maxInFlight` requests at once; a body is at most 4 MiB before compression. Failed
+requests are retried with backoff from 1 s to 60 s, for as long as the buffer holds their events:
+
+- **Retried**: connection, TLS and timeout errors; HTTP 429, 502, 503, 504; gRPC `UNAVAILABLE`,
+  `DEADLINE_EXCEEDED`, `ABORTED`, `CANCELLED`, `OUT_OF_RANGE`, `DATA_LOSS`, and
+  `RESOURCE_EXHAUSTED` with `RetryInfo` or on a request of 1 MiB or less; for `json` sinks also HTTP
+  408 and 500. `Retry-After` and `RetryInfo` set the wait, up to 5 minutes.
+- **Retried, up to a minute apart**: HTTP 401 and 403, gRPC `UNAUTHENTICATED` and
+  `PERMISSION_DENIED`, so fixing the Secret resumes the flow without loss.
+- **Halved**: HTTP 413, and gRPC `RESOURCE_EXHAUSTED` without `RetryInfo` on a request over 1 MiB. A
+  single event refused is dropped (`too_large`).
+- **Dropped** (`rejected`): any other status or code, and the events an OTLP receiver reports
+  refused.
+- **Redirects aren't followed**: a 3xx is `rejected`. Give the sink its final URL, the one
+  `curl -L` ends at.
+
+## Recipes per SIEM
+
+Each was checked against the product's documentation in November 2026. CI tests the Collector and
+a plain HTTP intake, not the products.
+
+| SIEM | Sink |
+|---|---|
+| [Any, through a Collector](#any-through-a-collector) | `otlp` to the Collector's OTLP receiver |
+| [Splunk](#splunk) | `json`, `Lines`, to HEC's raw endpoint; or a Collector with `splunk_hec` |
+| [Elastic](#elastic) | `otlp` to Elastic's OTLP intake; or `json` to Logstash |
+| [Grafana Loki](#grafana-loki) | `otlp`, HTTP, to `/otlp/v1/logs` |
+| [Datadog](#datadog) | `otlp` to the Datadog Agent; or a Collector with `datadog` |
+| [Sumo Logic](#sumo-logic) | `json`, `Lines`, to an HTTP source, its URL from a Secret |
+| [Microsoft Sentinel](#microsoft-sentinel) | A Collector sending OTLP to Azure Monitor |
+| [QRadar, ArcSight, syslog](#qradar-arcsight-and-other-syslog-receivers) | A Collector with the `syslog` exporter |
+| [Vector, Fluent Bit, Logstash](#vector-fluent-bit-and-logstash) | `json` to their HTTP input |
+
+### Any, through a Collector
+
+```yaml
+sinks:
+  - name: collector
+    otlp: {endpoint: "grpc://otel-collector.observability:4317"}   # or http://...:4318/v1/logs
+    insecure: true
+```
+
+The Collector's `otlp` receiver listens on 4317 (gRPC) and 4318 (HTTP, `/v1/logs`); in a pod, bind
+it to `0.0.0.0`. Over TLS, use `grpcs://` or `https://` and `tls.caSecretRef`.
+
+### Splunk
+
+To the HTTP Event Collector's raw endpoint, one JSON event per line:
+
+```yaml
+sinks:
+  - name: splunk
+    json:
+      url: https://splunk.example.com:8088/services/collector/raw?sourcetype=_json
+      framing: Lines
+    headersSecretRef: {name: splunk-hec}     # Authorization: Splunk <token>, X-Splunk-Request-Channel
+    tls: {caSecretRef: {name: splunk-ca}}
+```
+
+- Send `X-Splunk-Request-Channel` (any GUID) with the token: Splunk requires it on the raw endpoint
+  when indexer acknowledgement is on.
+- If your HEC refuses gzipped bodies, set `compression: None`.
+- Or a Collector with the
+  [`splunk_hec` exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/splunkhecexporter)
+  (`token`, `endpoint: https://splunk:8088/services/collector`).
+- Deduplicate with `| dedup event_id`. For the CIM, map in `props.conf`: `src` =
+  `request.client_ip`, `dest` = `request.host`, `http_method` = `request.method`, `uri_path` =
+  `request.path`, `http_user_agent` = `request.user_agent`, `status` = `status`, `action` =
+  `action` (`deny`: blocked), `signature_id` = `rule_id`.
+
+### Elastic
+
+- **Elastic Cloud (Serverless, Hosted)**: its managed OTLP endpoint, from the Cloud console, with an
+  API key:
+
+  ```yaml
+  sinks:
+    - name: elastic
+      otlp: {endpoint: "https://<deployment>.ingest.<region>.elastic.cloud/v1/logs"}   # as the console gives it, with /v1/logs
+      headersSecretRef: {name: elastic-key}   # Authorization: ApiKey <key>
+  ```
+
+- **Self-managed**: Elastic Agent (the Elastic Distribution of the OpenTelemetry Collector) as an
+  OTLP gateway, or APM Server's OTLP intake (`Authorization: Bearer <secret token>` or
+  `ApiKey <key>`).
+- **Or Logstash's `http` input**, which needs NDJSON mapped:
+
+  ```ruby
+  input  { http { port => 8080 additional_codecs => { "application/x-ndjson" => "json_lines" } } }
+  output { elasticsearch { hosts => ["https://es:9200"] document_id => "%{[event_id]}" action => "create" } }
+  ```
+
+  `document_id` from `event_id` deduplicates. For ECS, map `request.client_ip` to `source.ip`,
+  `request.host` to `url.domain`, `request.path` to `url.path`, `request.method` to
+  `http.request.method`, `status` to `http.response.status_code`, `request.user_agent` to
+  `user_agent.original`, `rule_id` to `rule.id`, `action` to `event.outcome`.
+
+### Grafana Loki
+
+Loki 3 takes OTLP natively; give the whole path:
+
+```yaml
+sinks:
+  - name: loki
+    otlp: {endpoint: "https://loki.example.com/otlp/v1/logs"}
+    headersSecretRef: {name: loki-auth}     # e.g. Authorization: Basic ..., X-Scope-OrgID
+```
+
+Loki indexes `k8s.pod.name` by default, whose cardinality grows with every proxy rollout. Keep it
+as structured metadata, per tenant:
+
+```yaml
+limits_config:
+  otlp_config:
+    resource_attributes:
+      attributes_config:
+        - action: structured_metadata
+          attributes: [k8s.pod.name]
+```
+
+or for every tenant, by leaving it out of
+`distributor.otlp_config.default_resource_attributes_as_index_labels`. Grafana Cloud's endpoint is
+`https://otlp-gateway-<region>.grafana.net/otlp/v1/logs`, with the Basic `Authorization` header its
+OpenTelemetry tile gives.
+
+### Datadog
+
+- **The Datadog Agent's OTLP receiver**, with `DD_LOGS_ENABLED=true`,
+  `DD_OTLP_CONFIG_LOGS_ENABLED=true` and
+  `DD_OTLP_CONFIG_RECEIVER_PROTOCOLS_GRPC_ENDPOINT=0.0.0.0:4317`:
+
+  ```yaml
+  sinks:
+    - name: datadog
+      otlp: {endpoint: "grpc://datadog-agent.datadog:4317"}
+      insecure: true
+  ```
+
+- Or a Collector with the
+  [`datadog` exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/datadogexporter)
+  (`api.key`, `api.site`).
+- The HTTP logs intake (`https://http-intake.logs.<site>/api/v2/logs`, `json`, `Array`, a
+  `DD-API-KEY` header) works too, but Datadog expects a `message` the events don't have: prefer
+  OTLP.
+
+### Sumo Logic
+
+An HTTP Logs and Metrics Source, one event per line. Its URL holds its token, so give it from a
+Secret:
+
+```yaml
+sinks:
+  - name: sumo
+    json:
+      urlSecretRef: {name: sumo-source, key: url}
+      framing: Lines
+```
+
+```sh
+kubectl -n inkwall-system create secret generic sumo-source --from-literal=url='https://endpoint4.collection.sumologic.com/receiver/v1/http/<token>'
+```
+
+### Microsoft Sentinel
+
+Sentinel reads its Log Analytics workspace, and Azure Monitor takes OTLP into a data collection
+rule. Run a Collector with the `otlphttp` exporter and the `azure_auth` extension (Entra ID, the
+identity given *Monitoring Metrics Publisher* on the rule), to
+`https://<data collection endpoint>/datacollectionRules/<rule's immutable ID>/streams/Microsoft-OTLP-Logs/otlp/v1/logs`
+([Azure's guide](https://learn.microsoft.com/en-us/azure/azure-monitor/containers/opentelemetry-protocol-ingestion)),
+and point an `otlp` sink at the Collector. The `azuremonitor` exporter writes to Application
+Insights instead, which Sentinel's analytics rules don't read.
+
+### QRadar, ArcSight and other syslog receivers
+
+A Collector with the
+[`syslog` exporter](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/exporter/syslogexporter)
+(alpha): `protocol: rfc5424`, `network: tcp`, TLS on by default, fed by an `otlp` sink. Inkwall
+doesn't speak syslog itself: a sender learns nothing about what was received, and receivers may cut
+messages at 2,048 bytes.
+
+### Vector, Fluent Bit and Logstash
+
+- **Vector**: the `http_server` source, `decoding.codec: json`,
+  `framing.method: newline_delimited`; `json` sink, `Lines`. It decompresses gzip.
+- **Fluent Bit**: the `http` input (port 9880) takes `application/json` only: `json` sink,
+  `framing: Array`, one record per event.
+- **Logstash**: [above](#elastic).
+
+## The event
+
+Version 1 of Inkwall's own `snake_case` schema: fields are only added within it; a rename or
+removal would be a version 2, opt-in per sink. Map it in the SIEM's pipeline (the recipes give ECS
+and Splunk CIM).
+
+### JSON
+
+```json
+{
+  "schema": "inkwall.dev/security-event/v1",
+  "event_id": "01JD3Q4Z8M2N5X7Y9A1B3C5D7E",
+  "time": "2026-11-20T10:15:02.123456Z",
+  "observed_time": "2026-11-20T10:15:02.401337Z",
+  "cluster": {"id": "6f1c0d2e-…", "name": "prod-eu-1"},
+  "engine": {"id": "01JD…", "namespace": "traefik", "pod": "traefik-7d9c…"},
+  "policy": {"namespace": "shop", "name": "web", "bundle_version": 42},
+  "action": "deny",
+  "reason": "rule",
+  "status": 403,
+  "rule_id": 949110,
+  "anomaly_score": 25,
+  "matches": [{"rule_id": 942100, "variable": "ARGS:id", "snippet": "1' OR '1'='1"}],
+  "phase": "request",
+  "protocol": "http",
+  "request": {"id": "a1b2c3", "method": "GET", "host": "shop.example.com", "path": "/search",
+              "client_ip": "203.0.113.7", "user_agent": "curl/8.10.1"},
+  "latency_seconds": 0.00042
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `event_id` | Unique per event (a ULID): deduplicate on it |
+| `time`, `observed_time` | When the engine recorded it, and when the operator received it (RFC 3339, UTC); `time` is `observed_time` from an engine that didn't set it |
+| `cluster.id`, `cluster.name` | The `kube-system` Namespace's UID, and `clusterName` when set |
+| `engine.id`, `.namespace`, `.pod` | The engine and its pod |
+| `policy.namespace`, `.name`, `.bundle_version` | The policy that decided, and the bundle; namespace and name left out for an event with no policy, or one the bundle doesn't have |
+| `action`, `reason`, `status` | `deny` or `log`; why (`rule`, `ip-deny`, `rate-limit`, `overload`, ... as the engine logs them, see [monitoring](/docs/monitoring/)); the status the client got (0: forwarded) |
+| `rule_id`, `anomaly_score` | The rule that interrupted the request, and the CRS anomaly score; left out at 0 |
+| `matches[]` | Every rule that matched: `rule_id`, `variable`, and `snippet` (at most 64 bytes, redacted, left out when there is none) |
+| `phase`, `protocol` | `request`, `response`, `websocket-message`; `http`, `grpc`, `websocket`; left out from engines too old to say |
+| `rate_limit`, `sampled_count` | With `reason: rate-limit`: the limit's name, and how many limited requests the event stands for (left out at 1); with `reason: geo-deny` or `geo-unavailable`, `sampled_count` too ([geo blocking](/docs/geo-blocking/#metrics-alerts-and-events)) |
+| `llm.*` | With `reason: llm` ([LLM APIs](/docs/llm-apis/)): `check`, `format`, `model`, `role`, `message_index`, `offset`, `estimated_tokens`; never the prompt |
+| `request.*` | `id`, `method`, `host`, `path` (no query string), `client_ip`, `country` (the client's, when the engine holds a [country table](/docs/geo-blocking/): the code or `unknown`; left out with `client_ip` by `omit: [ClientIP]`), `user_agent` |
+| `latency_seconds` | Time spent inspecting |
+
+Empty or zero fields are left out, except `event_id`, `action`, `reason`, `status` and
+`policy.bundle_version`, which are always there.
+
+### OTLP
+
+One `LogRecord` per event, in a `ResourceLogs` per engine pod:
+
+- Resource: `service.name` (`inkwall-engine`), `k8s.cluster.uid`, `k8s.cluster.name`,
+  `k8s.namespace.name`, `k8s.pod.name`.
+- Scope: `inkwall.dev/events`, version `1`.
+- Record: `event_name` `inkwall.security_event`, severity `WARN` for `deny` and `INFO` for `log`,
+  a short body (`deny 403 rule 949110 GET shop.example.com/search`), and attributes:
+  `http.request.method`, `server.address`, `url.path`, `client.address`,
+  `client.geo.country.iso_code`, `user_agent.original`, `http.response.status_code`, and
+  `inkwall.event_id`, `inkwall.engine.id`, `inkwall.policy.namespace`, `inkwall.policy.name`,
+  `inkwall.policy.bundle_version`, `inkwall.action`, `inkwall.reason`, `inkwall.rule_id`,
+  `inkwall.anomaly_score`, `inkwall.matches` (maps of `rule_id`, `variable`, `snippet`),
+  `inkwall.request.id`, `inkwall.phase`, `inkwall.protocol`, `inkwall.rate_limit`,
+  `inkwall.sampled_count`, `inkwall.llm.check`, `inkwall.llm.format`, `inkwall.llm.model`,
+  `inkwall.llm.role`, `inkwall.llm.message_index`, `inkwall.llm.offset`,
+  `inkwall.llm.estimated_tokens`, `inkwall.latency_seconds`.
+
+### Duplicates and trust
+
+An event can arrive twice: an engine resends a batch after a failed send, and a timed-out request
+may have been taken. Deduplicate on `event_id` (Elastic's document `_id`, Splunk's `dedup`), or
+count distinct IDs.
+
+The operator stamps `engine.*` and the pod from the engine's authenticated stream; the pod's
+namespace and name are authenticated when the engine connects with a pod-bound token, and are
+otherwise what the engine said. Paths, hosts, user agents, request IDs and snippets come from the
+client: escape them wherever they are shown.
+
+## Buffering and memory
+
+Each replica has one buffer shared by its sinks: in memory up to `events.export.bufferMiB` (32),
+and on disk in the chart's `events` emptyDir up to `events.export.diskMiB` (512), which survives
+container restarts but not pod deletion. At 10,000 events a second, memory covers a sink outage of
+about 3 seconds and disk about 50; at 1,000 a second, about 8 minutes. On shutdown a replica sends
+what it holds for up to 15 seconds, within the chart's `terminationGracePeriodSeconds` (30).
+
+The memory limit must hold the buffer: the chart's default (1 GiB) and the formula are in its
+`values.yaml`. Alert on the engines' own drops too
+(`inkwall_operator_engine_events_dropped_total`), a gap no sink sees.
+
+| Flag | Default | Chart value | Meaning |
+|---|---|---|---|
+| `--export-buffer-bytes` | 32 MiB | `events.export.bufferMiB` | The buffer's memory bound: the newest batches; without `--events-dir`, the whole buffer |
+| `--export-disk-bytes` | 512 MiB | `events.export.diskMiB` | The buffer's disk bound, under `--events-dir/export` |
+| `--export-flush-timeout` | 15s | | How long the sinks may send what is buffered on shutdown |
+| `--export-status-window` | 5m | | How long a sink fails before `EventsExported` says `ExportFailing`, and how recently a sink dropped events for it to say `ExportDropping` |
+
+Flags without a chart value go through `operator.extraArgs`.
+
+## Security
+
+- **Who.** Only cluster admins may edit the InkwallConfig, so only they choose where events go.
+  Audit its changes ([audit log](/docs/audit-log/)).
+- **The operator's address.** It never connects to loopback, link-local (most clouds' metadata
+  services) or the other metadata addresses (`fd00:ec2::254`, `100.100.100.200`), however a name
+  resolves, including IPv4-mapped and NAT64 forms: `ExportAddressRefused`. Other private ranges are
+  allowed, for in-cluster Collectors. It follows no redirects and no `HTTPS_PROXY`, and status and
+  logs carry at most 128 bytes of a sink's answer.
+- **NetworkPolicy.** With the chart's `networkPolicy.egress.enabled`, list each sink in
+  `networkPolicy.egress.extra`. A blocked sink shows as timeouts in the condition.
+- **Secrets** stay in the operator's namespace and never reach logs, status, metrics or the control
+  plane, which sees each sink's endpoint cut to its scheme, host and port.
+
+## Checking it works
+
+- `inkwallctl status` prints the `EventsExported` condition and each sink's pending events per
+  replica; `ExportFailing` names the sink, the replica and the last error class.
+- The metrics and the `InkwallEventExportFailing` alert are in [monitoring](/docs/monitoring/). The
+  alert fires when a sink with events waiting accepts nothing for about 17 minutes, or its full
+  buffer drops events for 15.
+- CI's end-to-end test (`hack/kind/export-e2e.sh`) exports an attack through Traefik to a Collector
+  and to an HTTP intake, and checks the fields, the redaction, the filters, a rotated Secret and
+  the condition.
+
+## Without an operator
+
+The [standalone proxy](/docs/proxies/)'s engine logs each event as a JSON line
+(`"msg":"security event"`): ship its logs with any log agent (Vector, Fluent Bit, the Collector's
+`filelog` receiver).
