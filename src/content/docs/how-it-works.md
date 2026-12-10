@@ -78,7 +78,7 @@ and a rollout of 5 pods writes each policy's status 4 times instead of 20. At 5,
 didn't fit before (the ingress gateways' one `EnvoyFilter` passed etcd's size limit at about 1,200
 VirtualServices; it is sharded now), every policy was wired in 22 s, a reconcile took 0.5 s, and the
 operator peaked at 449 MiB. The measurements are in the
-[operator design](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/design/0004-operator.md#8-scale-targets-v1).
+[operator design](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/design/0004-operator.md#8-scale-targets-v1).
 
 ## The engine
 
@@ -101,30 +101,36 @@ nowhere in `Standalone` mode.
 
 ## Measured
 
-Before 0.6.0, the release Inkwall is announced with, a battle test measured what it costs and what
-it gets wrong, on a laptop anyone can match. The tools are in the repository
-([battle test](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/CONTRIBUTING.md#battle-test)),
+A battle test measures what Inkwall costs and what it gets wrong, on a laptop anyone can match:
+the latency below for 0.7.0-rc.1, the false positives and the soak before 0.6.0. The tools are in the repository
+([battle test](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/CONTRIBUTING.md#battle-test)),
 to run on your own machine and traffic.
 
-**Latency added per proxy** (`make kind-response-load`): 8 concurrent clients, 20 s per run after a
-3 s warm-up, `GET` of an nginx HTML page of about 1 KB or 15 KB, through each proxy with a
-`Block`-mode policy, against the same proxy without one (the standalone proxy: against the app
-directly). One kind node (Kubernetes v1.34.11), one replica of each proxy, the client on the host;
-a 12th Gen Intel Core i7-1255U, 12 CPUs, 15 GiB. Added p50 / p99:
+**Latency added per proxy**, measured on 0.7.0-rc.1 with `make kind-response-load`: a kind cluster
+of one node (Kubernetes v1.34.11) on a 12-thread laptop (Intel Core i7-1255U, 15 GiB), one replica
+of each proxy, and 8 closed-loop clients on the host for 20 s after a 3 s warm-up, each sending
+`GET` for an nginx HTML page of about 1 KB or 15 KB. Each proxy runs with a `Block`-mode policy and
+is compared with the same proxy without one (the standalone proxy: with the app directly). Added
+p50 / p99:
 
 | Proxy | Requests inspected, 1 KB | 15 KB | Responses inspected too, 1 KB | 15 KB |
 |---|---|---|---|---|
-| Traefik | +1.36 / +3.86 ms | +1.27 / +2.91 ms | n/a (no responses) | n/a |
-| Envoy Gateway | +1.22 / +2.77 ms | +1.38 / +3.00 ms | +2.47 / +4.82 ms | +15.57 / +20.28 ms |
-| Istio | +1.82 / +3.60 ms | +2.09 / +3.69 ms | +2.95 / +6.40 ms | +16.47 / +24.77 ms |
-| HAProxy | +1.00 / +3.23 ms | +0.95 / +2.80 ms | +1.73 / +3.86 ms | +15.57 / +23.11 ms |
-| Raw Envoy | +1.28 / +3.24 ms | +1.37 / +2.92 ms | +2.50 / +5.24 ms | +16.14 / +21.90 ms |
-| `inkwall-engine proxy` | +0.96 / +2.91 ms | +1.15 / +4.32 ms | +1.79 / +3.98 ms | +15.39 / +20.76 ms |
+| Traefik | +4.57 / +11.38 ms | +5.81 / +13.32 ms | n/a (no responses) | n/a |
+| Envoy Gateway | +4.54 / +9.67 ms | +5.92 / +15.28 ms | +9.30 / +19.20 ms | +38.16 / +52.59 ms |
+| Istio | +7.97 / +17.86 ms | +7.16 / +14.29 ms | +11.03 / +19.36 ms | +40.32 / +60.41 ms |
+| HAProxy | +2.75 / +7.17 ms | +2.89 / +7.14 ms | +5.76 / +13.22 ms | +36.19 / +50.60 ms |
+| Raw Envoy | +4.21 / +10.27 ms | +4.35 / +9.91 ms | +7.73 / +15.63 ms | +37.85 / +52.92 ms |
+| `inkwall-engine proxy` | +2.70 / +6.22 ms | +2.81 / +6.85 ms | +5.05 / +10.35 ms | +35.72 / +49.48 ms |
 
-Inspecting requests adds about 1 to 2 ms at p50 and 3 to 4 ms at p99, whatever the proxy; each
-engine peaked at 103 to 107 MiB. Inspecting a response reads its body before the client gets any of
-it, about 1 ms per KiB of HTML at this load: turn it on for the routes that can leak, and raise the
-policy's `timeout` with `responses.maxBytes`.
+Inspecting requests adds about 3 to 8 ms at p50 and 6 to 18 ms at p99, depending on the proxy;
+each engine peaked at 99 to 110 MiB. These are higher than the figures published for 0.6.0, and
+the difference comes from the measurement, not the release: v0.6.4, measured the same way on the
+same day, matched 0.7.0-rc.1 through Envoy Gateway (+4.29 / +9.38 ms against +4.38 / +9.24 ms on
+the 1 KB page, requests inspected). A laptop running kind isn't a production cluster: take the table
+as an order of magnitude, and measure on your own nodes. Inspecting a response reads its body
+before the client gets any of it, about 2 ms per KiB of HTML at this load (about 33 ms more for the
+15 KB page): turn it on for the routes that can leak, and raise the policy's `timeout` with
+`responses.maxBytes`.
 
 **False positives** (`make fp-run`): 560 benign requests recorded from
 [OWASP Juice Shop](https://github.com/juice-shop/juice-shop), an online shop with an Angular front
@@ -208,8 +214,8 @@ headers from the client (`trustForwardHeader: false`), forwards the body for ins
 Traefik v3.7 or later, caps the size of the engine's answer (`maxResponseBodySize`, 64 KiB). Since
 0.6.0, on Traefik v3.7 or later, the `inkwall-waf` middleware is a chain: a Buffering middleware
 bounds the request body (10 MiB + 1; a larger one gets 413), then the ForwardAuth, which no longer
-allocates its 10 MiB body limit for every request. That took Traefik's added latency from about
-8 ms to 1.3 ms at p50. Traefik never sends the engine a response.
+allocates its 10 MiB body limit for every request. In 0.6.0's measurement, that cut Traefik's
+added latency at p50 about six times (from about 8 ms to 1.3 ms). Traefik never sends the engine a response.
 Behind a load balancer, see [Client IP](/docs/client-ip/).
 
 ![Traefik sends a forward-auth subrequest to the engine for each client request, and forwards the request to the app only when the engine allows it.](/diagrams/forward-auth.svg)

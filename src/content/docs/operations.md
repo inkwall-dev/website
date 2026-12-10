@@ -63,11 +63,27 @@ decompressed). Up to 900 KiB, it is kept in the Secret `inkwall-bundle`; past th
 Secrets of 900 KiB, labelled `waf.inkwall.dev/bundle-chunk`. Bundles name the Core Rule Set rather
 than embed it: the operator's scale test put 5,000 policies in 134 KiB.
 
-Past 75% of the limit, the operator logs `bundle nears its size limit` when it publishes. Past the
-limit, a change isn't published and every engine keeps the current bundle; the operator logs
-`bundle not published`. The policies the change would add or change are `Accepted=False` and
-`Ready=False`, reason `BundleTooLarge`, with the sizes, until it fits; the others keep their status,
-since engines run them as they are. The metric `inkwall_operator_bundle_compressed_bytes` shows the size.
+Past 75% of the limit, the operator logs `bundle nears its size limit` when it publishes. Since
+0.7.0 (and 0.6.4, 0.5.7 and 0.4.6,
+[GHSA-9wfh-2m97-vrr5](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-9wfh-2m97-vrr5)),
+a change that doesn't fit doesn't hold back every other: the operator holds back changes namespace
+by namespace, the namespace with the largest share of the bundle first, and publishes the others.
+The held policies are `Accepted=False` and `Ready=False`, reason `BundleTooLarge`, with the
+namespace's share, and keep their previous version (a new one is left out).
+
+- **`spec.bundle.namespaceShare`** of the `InkwallConfig` (25% by default): once the bundle with
+  every change would leave less than that share of a limit free, a namespace whose changes would
+  take its share over it is held, so the last share of the bundle stays for the others. A cluster
+  with one namespace, and a first bundle that fits, are never held by it. Raise it for a cluster
+  with few, large namespaces.
+- **`spec.bundle.clusterReserve`** (10% of each limit by default, 0 to 50): room kept for
+  `ClusterWAFRuleSet` changes such as a CRS upgrade, which namespaces' changes may not grow into.
+  A tenant's small fix shipped with a CRS upgrade (a rule id the new CRS adds) is published first
+  and may use part of it; ship such a fix before the upgrade, apart from a larger rewrite.
+
+The metric `inkwall_operator_bundle_compressed_bytes` shows the size, and the alerts
+`InkwallBundleNearSizeLimit`, `InkwallBundleChangesHeld` and `InkwallNamespaceOverShare` say when
+it nears the limit or changes are held ([Monitoring](/docs/monitoring/)).
 
 ## Metrics
 
@@ -115,7 +131,7 @@ reads the engine's release from the image's tag and injects only the flags that 
 pinned older engine starts instead of exiting on a flag it doesn't know; an image whose tag isn't a
 release (`latest`, a digest alone) gets only the flags every release knows. The `EngineConfigured`
 condition, and a Warning Event, name the settings left out. Pin a custom build with its version in
-the tag (`:0.6.1@sha256:...`) to keep every setting.
+the tag (`:0.7.0@sha256:...`) to keep every setting.
 
 ## Proxy namespaces
 
@@ -134,7 +150,7 @@ else is an ordinary pod. List only namespaces where only the people who run the 
 If your proxy runs in another namespace, list it, with the defaults you still need:
 
 ```sh
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
   --namespace inkwall-system --reset-then-reuse-values \
   --set 'injection.proxyNamespaces={ingress,envoy-gateway-system}'
 ```
@@ -194,9 +210,12 @@ For clusters that deny traffic by default, `networkPolicy.enabled: true` (off by
 (`networkPolicy.webhookFrom` narrows it), the engines' bundle stream from the proxy namespaces, and
 the metrics (`networkPolicy.metricsFrom`). `networkPolicy.egress.enabled: true` also limits what
 the chart's pods connect to. Engines run in the proxies' namespaces, which the chart doesn't own: if
-those deny by default, let the engines reach the operator's port 9445 and the API server. The chart
-README has the
-[network flows](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/deploy/helm/inkwall/README.md#network-flows).
+those deny by default, let the engines reach the operator's port 9445 and the API server. With
+egress limited, also allow the operator to reach each [SIEM export](/docs/siem-export/) sink and
+the ports the gateway pods of Envoy Gateway, Istio and the HAProxy controller serve HTTP on (the
+probe that proves a route is wired; without it, their policies stay `Unverified`). The chart README
+has the
+[network flows](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/deploy/helm/inkwall/README.md#network-flows).
 
 ## Chart values
 
@@ -205,8 +224,11 @@ Since 0.5.0, the chart checks its values against a schema: `helm install`, `upgr
 0.4.x ignored it. Run `helm upgrade ... --dry-run` first. It also takes private registries
 (`global.imageRegistry`, `global.imagePullSecrets`), image digests, extra env and volumes, and
 topology spread
-([private registries](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/deploy/helm/inkwall/README.md#private-registries)).
-The chart works with Helm 3 and Helm 4.
+([private registries](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/deploy/helm/inkwall/README.md#private-registries)).
+The chart works with Helm 3 and Helm 4. Since 0.7.0, the operator's memory limit is 1Gi (512Mi
+before; `values.yaml` gives the formula with the export of security events), and the chart takes
+`geo.volume` or `geo.geoipupdate` for the country database ([Geo blocking](/docs/geo-blocking/)) and
+`events.export.bufferMiB` and `diskMiB` for the export's buffer ([SIEM export](/docs/siem-export/)).
 
 ## Proxies with other labels
 
@@ -234,7 +256,7 @@ operator unwires the routes (`SidecarMissing`) until one matches again.
 ## Turning injection off
 
 ```sh
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.6.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
   --namespace inkwall-system --reset-then-reuse-values --set injection.enabled=false
 ```
 
@@ -314,4 +336,4 @@ The CRDs, your `WAFPolicy` objects and the operator's Secrets (the bundle, its c
 key) are kept, so a reinstall continues with the same keys. To remove the Secrets, delete the
 namespace.
 
-More in the [chart README](https://github.com/inkwall-dev/inkwall/tree/v0.6.1/deploy/helm/inkwall).
+More in the [chart README](https://github.com/inkwall-dev/inkwall/tree/v0.7.0/deploy/helm/inkwall).

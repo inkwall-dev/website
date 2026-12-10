@@ -6,7 +6,7 @@ order: 5
 
 `inkwallctl` is on the [releases page](https://github.com/inkwall-dev/inkwall/releases), next to the
 engine; `inkwallctl version` prints which release it is. The full guide is
-[`docs/testing-policies.md`](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/testing-policies.md).
+[`docs/testing-policies.md`](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/testing-policies.md).
 
 ## inkwallctl test
 
@@ -149,6 +149,11 @@ WAFPolicy shop/storefront: 13 logged requests would be denied in Block mode
 
 - It never suggests the anomaly score rules (949110 and the like), nor a rule off for every path;
   a rule off for every variable on a path only with `--broad`.
+- A repeated argument (rule 921180) is excluded as rule 921170, which counts the argument, for
+  that argument name: an exclusion of 921180 itself wouldn't stop it.
+- A REST API's `PUT`, `PATCH` and `DELETE` show up as `911100@REQUEST_METHOD`. No exclusion names
+  a method: list the methods the application serves in the rule set binding's
+  `crs.allowedMethods` instead.
 - Many client IPs in one group point to a false positive; one client IP, to a scanner or an
   attack. Check each group before you add it; `--min-count` leaves out what was seen fewer times.
 - `-o yaml` writes the exclusions to add. With `--policy` (and `--rule-set`, `--configmap`,

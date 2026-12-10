@@ -7,11 +7,12 @@ order: 9
 Behind a load balancer, Traefik sees the load balancer, or a node, as its peer, and so does the
 engine, unless the client's address reaches Traefik. A wrong client IP is worse than none: rules
 that match on the address would see the load balancer, [IP lists](/docs/policies/) would match it,
-and every security event would carry its address. With Envoy Gateway, see
+[rate limits](/docs/rate-limits/) would count every client as one, [geo blocking](/docs/geo-blocking/)
+would look up the wrong country, and every security event would carry its address. With Envoy Gateway, see
 [Envoy Gateway](#envoy-gateway); behind an HTTP load balancer that adds `X-Forwarded-For`, such as
 an AWS ALB, see [Behind an HTTP load balancer](#behind-an-http-load-balancer). The full guide, with
 more load balancers, is
-[`docs/client-ip.md`](https://github.com/inkwall-dev/inkwall/blob/v0.6.1/docs/client-ip.md).
+[`docs/client-ip.md`](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/client-ip.md).
 
 ## How the address reaches the engine
 
