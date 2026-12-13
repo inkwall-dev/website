@@ -11,9 +11,9 @@ function copyButtons() {
   status.setAttribute('role', 'status');
   document.body.append(status);
   for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy-code]')) {
-    const block = button.closest('.code-block');
-    const pre = block?.querySelector('pre');
-    if (!block || !pre) continue;
+    const block = button.closest('.code-head');
+    const pre = block?.nextElementSibling;
+    if (!block || !(pre instanceof HTMLPreElement)) continue;
     button.hidden = false;
     button.setAttribute('aria-label', `Copy the ${block.querySelector('.code-lang')?.textContent ?? 'code'} block`);
     const label = button.querySelector('.copy-label');

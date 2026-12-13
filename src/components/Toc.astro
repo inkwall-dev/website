@@ -11,10 +11,7 @@ interface Props {
 }
 
 const { headings, id } = Astro.props;
-// Astro's heading text writes "{" as "${".
-const items = headings
-  .filter((h) => h.depth === 2 || h.depth === 3)
-  .map((h) => ({ ...h, text: h.text.replace(/\$\{/g, '{') }));
+const items = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
 {items.length > 1 && (
   <nav class="toc-nav" aria-labelledby={id} aria-label={id ? undefined : 'On this page'}>

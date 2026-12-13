@@ -399,23 +399,18 @@ pre {
   margin: 0 0 1.5rem;
 }
 
-/* Code blocks: a header with the language and a copy button. Lines wrap,
-   under their own indent, rather than scroll sideways. */
-.code-block {
-  margin: 1.3rem 0 1.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--code-bg);
-  overflow: hidden;
-}
+/* Code blocks: a header with the language and a copy button, then the
+   code. Lines wrap, under their own indent, rather than scroll sideways. */
 .code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   min-height: 2.3rem;
+  margin-top: 1.3rem;
   padding: 0.25rem 0.4rem 0.25rem 1rem;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
   background: color-mix(in srgb, var(--bg-sunken) 55%, var(--code-bg));
 }
 .code-lang {
@@ -436,8 +431,7 @@ pre {
   background: var(--accent);
   opacity: 0.8;
 }
-.code-block[data-lang="console"] .code-lang::before,
-.code-block[data-lang="sh"] .code-lang::before {
+.code-head:is([data-lang="console"], [data-lang="sh"]) .code-lang::before {
   background: var(--ok);
 }
 .copy {
@@ -466,10 +460,10 @@ pre {
 .copy.done {
   color: var(--ok);
 }
-.code-block pre {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
+.code-head + pre {
+  margin: 0 0 1.5rem;
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
   padding: 0.85rem 1rem 0.95rem;
   font-size: 0.8125rem;
   line-height: 1.6;
@@ -478,24 +472,25 @@ pre {
   overflow-x: visible !important;
   tab-size: 2;
 }
-.code-block pre code {
+.code-head + pre code {
   display: block;
   font-size: 1em;
 }
-.code-block .line {
+.code-head + pre .line {
   display: inline-block;
   width: 100%;
   padding-left: calc(var(--indent, 0ch) + 2ch);
   text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
 }
-.code-block pre:focus-visible {
+.code-head + pre:focus-visible {
   outline-offset: -3px;
 }
 
 /* Callouts: a note to the reader, with an icon. */
 .prose .callout {
-  display: flex;
-  gap: 0.8rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.8rem;
   margin: 1.4rem 0;
   padding: 0.95rem 1.15rem;
   border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
@@ -504,8 +499,11 @@ pre {
     linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
     var(--glass);
 }
+.callout > :not(.callout-icon) {
+  grid-column: 2;
+}
 .callout-icon {
-  flex: none;
+  grid-row: 1 / span 99;
   display: grid;
   place-items: center;
   width: 1.9rem;
@@ -514,13 +512,10 @@ pre {
   color: var(--accent);
   background: var(--accent-soft);
 }
-.callout-body {
-  min-width: 0;
-}
-.callout-body > :first-child {
+.callout > :nth-child(2) {
   margin-top: 0.15rem;
 }
-.callout-body > :last-child {
+.callout > :last-child {
   margin-bottom: 0;
 }
 

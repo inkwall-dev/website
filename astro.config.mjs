@@ -1,12 +1,15 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
-import { hangingIndent, rehypeReading } from './src/lib/markdown.mjs';
+import { satteri } from '@astrojs/markdown-satteri';
+import { hangingIndent, reading } from './src/lib/markdown.mjs';
 
 export default defineConfig({
   site: 'https://website.inkwall.dev',
   integrations: [sitemap()],
   markdown: {
+    // Heading anchors, callouts, stacking tables and code block headers.
+    processor: satteri({ hastPlugins: [reading] }),
     // Light and dark code colours; global.css picks one with the page's
     // colour scheme.
     shikiConfig: {
@@ -16,8 +19,6 @@ export default defineConfig({
       wrap: true,
       transformers: [hangingIndent],
     },
-    // Heading anchors, callouts, stacking tables and code block headers.
-    rehypePlugins: [rehypeReading],
   },
   // Scripts go out as files, never inline, so the Content-Security-Policy
   // in public/_headers can allow scripts from the site itself only.
