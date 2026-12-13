@@ -1,8 +1,7 @@
 ---
 title: "Inkwall 0.7.0: the first release to run in production"
 description: Inkwall 0.7.0 is the release to start running Inkwall in production with. Rate limits, LLM token limits, geo blocking, custom denial responses, an audit log, SIEM export, gRPC schemas and a production checklist, the security fixes since 0.6.1, and what we measured.
-# DATE PLACEHOLDER: set to the release date before merging; 2099-01-01 only keeps the build valid.
-date: 2099-01-01
+date: 2026-12-13
 author: The Inkwall team
 ---
 
@@ -131,7 +130,25 @@ routes that can leak, and raise the policy's `timeout` with `responses.maxBytes`
 
 ## The 24-hour soak
 
-SOAK RESULT: to fill in after the soak
+0.7.0-rc.2 ran for 24 hours on one kind cluster with every proxy: Traefik, Envoy Gateway, Istio,
+the HAProxy Kubernetes Ingress Controller, raw Envoy and the standalone proxy, each taking 5
+requests a second, one in five an attack. Every 15 minutes something failed: the operator, an
+engine, a proxy pod, the API server, or the bundle distribution, cut off and restarted. A policy
+edit about every 9 minutes was checked by a canary: the moment its status claimed protection, an
+attack was sent to prove it.
+
+- About 432,000 requests through each proxy, and none of the 518,000 attacks reached the app.
+- No clean request denied outside a failure; at most 3 failed per proxy outside one.
+- All 91 failures and 158 edits recovered within 5 minutes, and no status claimed protection
+  that its canary disproved, in 7,671 checks.
+- No memory growth: the engines and the operator within 5 MiB of where they started.
+- Rate limits held in every burst. With the SIEM sink failing half its requests, then down for 10
+  minutes, the engines dropped no event and requests' p99 didn't move.
+
+The first soak, of rc.1, earned its keep: after a rollout of the operator, a new leader could
+report a policy `Enforced` through raw Envoy before an engine that hadn't reconnected yet ran it
+([#922](https://github.com/inkwall-dev/inkwall/issues/922)). rc.2 fixes it, and was soaked
+again. The [table](/docs/how-it-works/#measured) has the numbers per proxy.
 
 ## Upgrading
 
