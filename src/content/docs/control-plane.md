@@ -35,7 +35,7 @@ certificate if it isn't from a public CA, and egress from `inkwall-system` to th
 1. Give the operator the CA and the token:
 
    ```sh
-   helm upgrade --install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
+   helm upgrade --install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
      --namespace inkwall-system --create-namespace --reset-then-reuse-values \
      --set-file controlPlane.caBundle=ca.crt \
      --set controlPlane.enrollmentToken=<token>
