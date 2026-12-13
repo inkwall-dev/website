@@ -35,8 +35,9 @@
   color-scheme: dark;
 }
 
+/* Light: the reader's choice (data-theme, set by /theme.js), else the system's. */
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme="dark"]) {
     --bg: #f6f7fb;
     --bg-raised: #ffffff;
     --bg-sunken: #eceef5;
@@ -65,6 +66,36 @@
     --shadow: 0 1px 2px rgb(15 20 40 / 5%), 0 10px 30px rgb(15 20 40 / 7%);
     color-scheme: light;
   }
+}
+
+:root[data-theme="light"] {
+  --bg: #f6f7fb;
+  --bg-raised: #ffffff;
+  --bg-sunken: #eceef5;
+  --glass: rgb(255 255 255 / 72%);
+  --glass-strong: rgb(255 255 255 / 90%);
+  --text: #0c1222;
+  --text-muted: #48526a;
+  --text-faint: #5b6479;
+  --border: #dde1ec;
+  --border-strong: #c3c9da;
+  --accent: #3846d1;
+  --accent-strong: #26319e;
+  --accent-2: #0b6f85;
+  --accent-soft: rgb(56 70 209 / 8%);
+  --on-accent: #ffffff;
+  --ok: #0b7a4b;
+  --ok-soft: rgb(11 122 75 / 9%);
+  --danger: #c0262f;
+  --danger-soft: rgb(192 38 47 / 8%);
+  --warn: #8f5200;
+  --code-bg: #f1f3f9;
+  --grid-line: rgb(56 70 209 / 6%);
+  --glow: rgb(56 70 209 / 13%);
+  --gradient: linear-gradient(100deg, #3846d1 0%, #1f5fb8 55%, #0b6f6a 100%);
+  --gradient-button: linear-gradient(100deg, #3846d1, #2a55c0);
+  --shadow: 0 1px 2px rgb(15 20 40 / 5%), 0 10px 30px rgb(15 20 40 / 7%);
+  color-scheme: light;
 }
 
 *,
@@ -152,12 +183,18 @@ kbd {
 
 /* Shiki writes both themes' colours; show the one that matches the page. */
 @media (prefers-color-scheme: dark) {
-  .astro-code,
-  .astro-code span {
+  :root:not([data-theme="light"]) .astro-code,
+  :root:not([data-theme="light"]) .astro-code span {
     color: var(--shiki-dark) !important;
     font-style: var(--shiki-dark-font-style) !important;
     font-weight: var(--shiki-dark-font-weight) !important;
   }
+}
+:root[data-theme="dark"] .astro-code,
+:root[data-theme="dark"] .astro-code span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
 }
 
 pre {
