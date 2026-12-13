@@ -1,52 +1,79 @@
 ---
 import Base from '../layouts/Base.astro';
+import Terminal from '../components/Terminal.astro';
+import RequestFlow from '../components/RequestFlow.astro';
+import PolicyTabs from '../components/PolicyTabs.astro';
+import Icon from '../components/Icon.astro';
 
-const features = [
+const proxies = ['Traefik', 'Envoy Gateway', 'Istio', 'HAProxy', 'Raw Envoy', 'Standalone proxy'];
+
+// Every figure is from the docs: How it works (Measured) and the v0.7.0 announcement.
+const stats = [
+  { value: '3–8 ms', label: 'added at p50 by inspecting a request, depending on the proxy, measured on a laptop with kind' },
+  { value: '6', label: 'proxies: Traefik, Envoy Gateway, Istio, HAProxy, raw Envoy and the standalone proxy, all in the 24-hour soak' },
+  { value: '0', unit: 'of 518,000', label: 'attacks reached the app in the 24-hour soak with chaos, every proxy on one cluster' },
+  { value: 'CRS v4', label: 'the OWASP Core Rule Set on OWASP Coraza, embedded in the engine' },
+];
+
+type IconName = 'shield' | 'bolt' | 'lock' | 'cube' | 'sliders' | 'swap' | 'gauge' | 'question' | 'flask' | 'exit' | 'eye' | 'branch';
+const features: { icon: IconName; title: string; body: string }[] = [
   {
+    icon: 'shield',
     title: 'Standard rules',
     body: 'Built on OWASP Coraza and the OWASP Core Rule Set v4, embedded in the engine. Your own rules and exclusions are written in SecLang, the ModSecurity rule language.',
   },
   {
+    icon: 'bolt',
     title: 'Fast by design',
     body: 'The engine runs next to the proxy, inside its pod, and skips what doesn’t need inspection before any rule runs. Measured through each of the six proxies on a laptop with kind, inspecting a request adds about 3 to 8 ms at p50, depending on the proxy. Benchmarks gate every pull request.',
   },
   {
+    icon: 'lock',
     title: 'Safe by default',
     body: 'New routes start in detect mode: log, never block. In block mode nothing is forwarded uninspected; a request that can’t be inspected in time is rejected. If the proxy can’t reach the engine at all, it refuses the request (500 through Traefik and Envoy Gateway, 503 through Istio and HAProxy), unless, on an Envoy or HAProxy route, its policies fail open.',
   },
   {
+    icon: 'cube',
     title: 'Policy as Kubernetes objects',
     body: 'Write a WAFPolicy against an Ingress, IngressRoute, Gateway API HTTPRoute or Istio VirtualService. Rules are compiled when you save them, so a typo is a kubectl error with a line number, not an outage.',
   },
   {
+    icon: 'sliders',
     title: 'Tuning without SecLang',
     body: 'Set the Core Rule Set’s allowed methods and content types on the policy, exclude a rule for one argument, cookie or header, and deny or allow clients by IP list. inkwallctl tune suggests the narrowest exclusions from detect mode’s events.',
   },
   {
+    icon: 'swap',
     title: 'Responses, gRPC and WebSockets',
     body: 'Inspect what the app answers for data leaks, through Envoy Gateway, Istio, HAProxy and the standalone proxy, and Server-Sent Events and gRPC responses event by event. Read the text in gRPC messages, by their schema when you give it, one at a time on long streams, and answer a denied call with a gRPC status. Allow WebSocket handshakes only from your own origins.',
   },
   {
+    icon: 'gauge',
     title: 'Production controls',
     body: 'Rate limits answered with 429, weighted by tokens on LLM APIs; checks on what clients send to OpenAI-compatible and Anthropic endpoints; geo blocking from a country database you provide; your own HTML or JSON denial pages; an audit log of every policy change; and security events exported to Splunk, Elastic, Loki, Datadog, Sentinel or an OpenTelemetry Collector.',
   },
   {
+    icon: 'question',
     title: 'Ask why',
     body: 'inkwallctl explain says why a policy isn’t Ready, and why a request was denied: the rules, the score and the narrowest exclusion, checked against your policy. inkwallctl mcp serves the same answers to Claude Code, Cursor or VS Code, read-only, from your machine.',
   },
   {
+    icon: 'flask',
     title: 'Test rules without traffic',
     body: 'inkwallctl test shows the verdict and matching rules for a request, a raw HTTP file or a browser HAR, against your WAFPolicy files and their Ingress, IngressRoute or HTTPRoute objects, or the cluster’s bundle, and works as a CI check. Test suites keep the cases and their expected verdicts in one file, with JUnit output.',
   },
   {
+    icon: 'exit',
     title: 'Leaving ingress-nginx',
     body: 'inkwallctl migrate ingress-nginx turns its ModSecurity annotations and ConfigMap settings into WAFPolicy objects, for the Ingresses or the HTTPRoutes and IngressRoutes replacing them, and lists what needs a human.',
   },
   {
+    icon: 'eye',
     title: 'See what happens',
     body: 'inkwallctl status checks the whole cluster. Through Envoy Gateway, Istio and HAProxy, a policy is Ready only once the operator’s signed probe has proven its routes, responses included. Each security event says which rule matched where, never the value. Alerts and a Grafana dashboard come with the chart, off by default, and health checks let Argo CD and Flux wait for a policy to be Ready.',
   },
   {
+    icon: 'branch',
     title: 'GitOps first, SaaS optional',
     body: 'The objects in Git are the source of truth and everything enforces offline. Open source under Apache 2.0.',
   },
@@ -64,30 +91,74 @@ const integrations: { name: string; hook: string; state: State; note: string }[]
   { name: 'Kubernetes operator', hook: 'CRDs', state: 'works', note: 'Validation, signed bundles with key rotation, injection, wiring, proxy discovery and status; a role per integration; an opt-in automatic engine rollout; per-policy request counts; scale-tested with 5,000 policies and 500 fake engines at a median peak of 409 MiB; Helm chart on GHCR' },
 ];
 const label: Record<State, string> = { works: 'Works today', progress: 'Next', planned: 'Planned' };
+
+const helm = `helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall \\
+  --version 0.7.0 \\
+  --namespace inkwall-system --create-namespace`;
 ---
 <Base
   title="Inkwall"
   description="Inkwall is a Kubernetes-native web application firewall: one policy, every ingress and gateway, built on OWASP Coraza and the Core Rule Set."
 >
-  <section class="hero">
-    <div class="container">
-      <p class="status"><span class="dot" aria-hidden="true"></span> v0.7.0 is out: <a href="/blog/inkwall-v0-7-0/">the first release to run in production</a></p>
-      <h1>One web application firewall for every ingress in your cluster</h1>
-      <p class="sub">
-        Inkwall protects HTTP traffic behind any proxy with the same policy. Write a <code>WAFPolicy</code>,
-        and the operator wires the engine into the proxy that serves the route, using that proxy’s own hook.
-      </p>
-      <div class="cta">
-        <a class="button primary" href="/docs/getting-started/">Get started</a>
-        <a class="button" href="https://github.com/inkwall-dev/inkwall">View on GitHub</a>
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <p class="status">
+          <span class="dot" aria-hidden="true"></span>
+          <span>v0.7.0 is out: <a href="/blog/inkwall-v0-7-0/">the first release to run in production</a></span>
+        </p>
+        <h1 id="hero-title">One web application firewall for <span class="gradient-text">every ingress</span> in your cluster</h1>
+        <p class="sub">
+          Inkwall protects HTTP traffic behind any proxy with the same policy. Write a <code>WAFPolicy</code>,
+          and the operator wires the engine into the proxy that serves the route, using that proxy’s own hook.
+        </p>
+        <div class="cta">
+          <a class="button primary" href="/docs/getting-started/">
+            Get started
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <a class="button" href="https://github.com/inkwall-dev/inkwall">View on GitHub</a>
+        </div>
+        <ul class="facts" aria-label="At a glance">
+          <li>Apache 2.0</li>
+          <li>OWASP Coraza + CRS v4</li>
+          <li>Helm chart on GHCR</li>
+        </ul>
       </div>
+      <Terminal />
     </div>
   </section>
 
-  <section class="container section">
-    <div class="split">
+  <section class="strip" aria-labelledby="strip-title">
+    <div class="container strip-inner">
+      <h2 id="strip-title" class="strip-title">One policy, through the proxy you already run</h2>
+      <ul class="proxies">
+        {proxies.map((p) => (
+          <li><span class="glyph" aria-hidden="true"></span>{p}</li>
+        ))}
+      </ul>
+      <p class="strip-note">or any proxy with a hook, through the engine’s <code>POST /v1/check</code></p>
+    </div>
+  </section>
+
+  <section class="container section stats-section" aria-labelledby="stats-title">
+    <h2 id="stats-title" class="visually-hidden">Measured</h2>
+    <ul class="stats reveal">
+      {stats.map((s) => (
+        <li class="stat">
+          <span class="stat-value"><span class="gradient-text">{s.value}</span>{s.unit && <span class="stat-unit"> {s.unit}</span>}</span>
+          <span class="stat-label">{s.label}</span>
+        </li>
+      ))}
+    </ul>
+    <p class="stats-note">Method and per-proxy tables: <a href="/docs/how-it-works/#measured">How it works, Measured</a>. A laptop running kind isn’t a production cluster: take them as an order of magnitude.</p>
+  </section>
+
+  <section class="container section" aria-labelledby="why-title">
+    <div class="split reveal">
       <div>
-        <h2>One WAF per proxy is a tax</h2>
+        <p class="eyebrow">Why Inkwall</p>
+        <h2 id="why-title">One WAF per proxy is a tax</h2>
         <p>
           Running a WAF in Kubernetes usually means one per proxy: ModSecurity for ingress-nginx, a plugin for
           Traefik, a WASM filter for Envoy, an agent for HAProxy, each with its own configuration, rules and
@@ -99,29 +170,24 @@ const label: Record<State, string> = { works: 'Works today', progress: 'Next', p
         </p>
       </div>
       <ol class="steps">
-        <li><strong>The operator</strong> watches your routes and policies, injects the engine next to the proxy and wires it in.</li>
-        <li><strong>The engine</strong> answers the proxy’s own protocol and returns allow or deny before the request reaches your app.</li>
-        <li><strong>Status</strong> on each policy shows how far it got: accepted, programmed into the proxy, enforced by every engine.</li>
+        <li><span class="step-n" aria-hidden="true">1</span><div><strong>The operator</strong> watches your routes and policies, injects the engine next to the proxy and wires it in.</div></li>
+        <li><span class="step-n" aria-hidden="true">2</span><div><strong>The engine</strong> answers the proxy’s own protocol and returns allow or deny before the request reaches your app.</div></li>
+        <li><span class="step-n" aria-hidden="true">3</span><div><strong>Status</strong> on each policy shows how far it got: accepted, programmed into the proxy, enforced by every engine.</div></li>
       </ol>
     </div>
-    <figure class="diagram">
-      <div class="diagram-scroll" tabindex="0" role="region" aria-label="Architecture diagram, scrolls sideways on small screens">
-      <img
-        src="/diagrams/system-overview.svg"
-        width="890"
-        height="542"
-        alt="Clients reach the proxy, which asks the inkwall-engine sidecar for a verdict before forwarding allowed requests to services. The operator watches policies and routes and pushes signed policy bundles to the engine."
-      />
-      </div>
-      <figcaption><a href="/diagrams/system-overview.svg">The architecture</a>. The proxy is Traefik, Envoy Gateway, Istio or HAProxy, or an Envoy or HAProxy you configure yourself.</figcaption>
-    </figure>
+    <div class="flow-wrap reveal">
+      <RequestFlow />
+      <p class="flow-note">The proxy is Traefik, Envoy Gateway, Istio or HAProxy, or an Envoy or HAProxy you configure yourself. See <a href="/diagrams/system-overview.svg">the architecture diagram</a>.</p>
+    </div>
   </section>
 
-  <section class="container section">
-    <h2>What you get</h2>
+  <section class="container section" aria-labelledby="features-title">
+    <p class="eyebrow">What you get</p>
+    <h2 id="features-title">Everything a WAF needs in production, as Kubernetes objects</h2>
     <div class="grid">
       {features.map((f) => (
-        <article class="card">
+        <article class="card reveal">
+          <span class="card-icon"><Icon name={f.icon} /></span>
           <h3>{f.title}</h3>
           <p>{f.body}</p>
         </article>
@@ -129,10 +195,30 @@ const label: Record<State, string> = { works: 'Works today', progress: 'Next', p
     </div>
   </section>
 
-  <section class="container section" id="status">
-    <h2>Where things stand</h2>
+  <section class="container section" aria-labelledby="policy-title">
+    <div class="split policy-split">
+      <div class="reveal">
+        <p class="eyebrow">One API</p>
+        <h2 id="policy-title">The same WAFPolicy for every kind of route</h2>
+        <p>
+          Target an Ingress, a Traefik IngressRoute, a Gateway API HTTPRoute or an Istio VirtualService. Rules are
+          compiled when you save them, so a typo is a <code>kubectl</code> error with a line number, not an outage.
+        </p>
+        <p>
+          New routes start in <code>Detect</code> mode: log, never block. Review the events, tune, then set <code>mode: Block</code>. <a href="/docs/policies/">Every field is on Policies</a>.
+        </p>
+      </div>
+      <div class="reveal">
+        <PolicyTabs />
+      </div>
+    </div>
+  </section>
+
+  <section class="container section" id="status" aria-labelledby="status-title">
+    <p class="eyebrow">Integrations</p>
+    <h2 id="status-title">Where things stand</h2>
     <p class="muted">This table is kept honest: it lists what you can run today and what is still ahead. See the <a href="/docs/roadmap/">roadmap</a>.</p>
-    <div class="table-wrap">
+    <div class="table-wrap reveal">
       <table>
         <thead>
           <tr><th scope="col">Integration</th><th scope="col">Hook</th><th scope="col">Status</th><th scope="col">Notes</th></tr>
@@ -140,10 +226,10 @@ const label: Record<State, string> = { works: 'Works today', progress: 'Next', p
         <tbody>
           {integrations.map((i) => (
             <tr>
-              <td>{i.name}</td>
-              <td><code>{i.hook}</code></td>
-              <td><span class:list={['pill', i.state]}>{label[i.state]}</span></td>
-              <td class="muted">{i.note}</td>
+              <th scope="row">{i.name}</th>
+              <td data-label="Hook"><code>{i.hook}</code></td>
+              <td data-label="Status"><span class:list={['pill', i.state]}>{label[i.state]}</span></td>
+              <td class="muted note">{i.note}</td>
             </tr>
           ))}
         </tbody>
@@ -151,207 +237,628 @@ const label: Record<State, string> = { works: 'Works today', progress: 'Next', p
     </div>
   </section>
 
-  <section class="container section">
-    <div class="split">
+  <section class="container section" aria-labelledby="install-title">
+    <div class="split install reveal">
       <div>
-        <h2>Install in a minute</h2>
+        <p class="eyebrow">Install</p>
+        <h2 id="install-title">Install in a minute</h2>
         <p>
-          Install the operator with Helm, restart Traefik so its pods get the engine, then attach a
-          <code>WAFPolicy</code> to an Ingress, IngressRoute or HTTPRoute. With Envoy Gateway or Istio's Gateways, nothing to
+          Install the operator with Helm, restart Traefik so its pods get the engine, then attach a <code>WAFPolicy</code> to an Ingress, IngressRoute or HTTPRoute. With Envoy Gateway or Istio's Gateways, nothing to
           restart: they roll their pods themselves. Policies start in detect mode; <code>mode: Block</code> enforces.
         </p>
         <p><a href="/docs/getting-started/">Getting started</a> walks through it, and covers the engine on its own, without Kubernetes.</p>
       </div>
-      <pre><code>$ helm install inkwall \
-    oci://ghcr.io/inkwall-dev/charts/inkwall \
-    --version 0.7.0 \
-    -n inkwall-system --create-namespace
-$ kubectl get wafpolicy -n shop
-NAME   MODE    READY   REASON   BUNDLE   AGE
-web    Block   True    Ready    2        3s</code></pre>
+      <div class="shell">
+        <div class="shell-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="shell-title">Install with Helm</span>
+          <button class="copy" type="button" data-copy={helm} hidden>
+            <span class="copy-idle"><Icon name="copy" /> Copy</span>
+            <span class="copy-done"><Icon name="check" /> Copied</span>
+          </button>
+        </div>
+        <pre class="shell-body"><code><span class="ps">$</span> {helm}
+<span class="ps">$</span> kubectl get wafpolicy -n shop
+<span class="out">NAME   MODE    READY   REASON   BUNDLE   AGE
+web    Block   True    Ready    2        3s</span></code></pre>
+        <p class="copy-status visually-hidden" role="status" aria-live="polite"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="container section">
+    <div class="final reveal">
+      <h2>Start in Detect mode. Block when you’re ready.</h2>
+      <p>Read what v0.7.0 adds for production, or follow the quickstart from nothing to a blocked attack in about five minutes.</p>
+      <div class="cta">
+        <a class="button primary" href="/docs/getting-started/">Get started</a>
+        <a class="button" href="/blog/inkwall-v0-7-0/">Read the v0.7.0 announcement</a>
+      </div>
     </div>
   </section>
 </Base>
 
+<script>
+  // The install snippet's copy button. Without JavaScript it stays hidden,
+  // and the command can be selected as usual.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+    if (!navigator.clipboard) continue;
+    button.hidden = false;
+    const status = button.closest('.shell')?.querySelector('.copy-status');
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy ?? '');
+        button.classList.add('done');
+        if (status) status.textContent = 'Command copied';
+        setTimeout(() => {
+          button.classList.remove('done');
+          if (status) status.textContent = '';
+        }, 2000);
+      } catch {
+        if (status) status.textContent = 'Copying failed: select the command instead';
+      }
+    });
+  }
+</script>
+
 <style>
+  /* Hero */
   .hero {
-    padding: 4.5rem 0 3rem;
-    border-bottom: 1px solid var(--border);
-    background:
-      radial-gradient(60rem 20rem at 85% -10%, var(--accent-soft), transparent 70%),
-      var(--bg);
+    padding: clamp(2.5rem, 6vw, 5.5rem) 0 clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: center;
+  }
+  @media (min-width: 1024px) {
+    .hero-grid {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 3.5rem;
+    }
   }
   .hero h1 {
-    font-size: clamp(2.1rem, 5.5vw, 3.6rem);
-    line-height: 1.08;
-    letter-spacing: -0.03em;
-    margin: 0.8rem 0 1rem;
+    font-size: clamp(2.2rem, 4.6vw, 3.5rem);
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    margin: 1.1rem 0 1.1rem;
     max-width: 18ch;
   }
   .sub {
-    font-size: clamp(1.05rem, 2vw, 1.25rem);
+    font-size: clamp(1.05rem, 1.8vw, 1.2rem);
     color: var(--text-muted);
-    max-width: 60ch;
+    max-width: 56ch;
     margin: 0 0 1.8rem;
   }
   .status {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     margin: 0;
-    padding: 0.3rem 0.8rem;
-    border: 1px solid var(--border);
+    padding: 0.32rem 0.85rem 0.32rem 0.7rem;
+    border: 1px solid var(--border-strong);
     border-radius: 999px;
-    background: var(--bg-raised);
+    background: var(--glass);
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 0.88rem;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
   }
   .dot {
+    flex: none;
     width: 8px;
     height: 8px;
     border-radius: 50%;
     background: var(--ok);
+    box-shadow: 0 0 0 3px var(--ok-soft), 0 0 12px var(--ok);
   }
   .cta {
     display: flex;
     flex-wrap: wrap;
     gap: 0.75rem;
   }
-  .button {
-    display: inline-block;
-    padding: 0.65rem 1.15rem;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-raised);
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.2rem;
+    list-style: none;
+    margin: 1.8rem 0 0;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+  }
+  .facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .facts li::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    background: var(--ok);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* Proxy strip */
+  .strip {
+    border-block: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-sunken) 70%, transparent);
+  }
+  .strip-inner {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    padding-top: 1.6rem;
+    padding-bottom: 1.6rem;
+    text-align: center;
+  }
+  .strip-title {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 650;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+  }
+  .proxies {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem 2.2rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .proxies li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: clamp(1rem, 2vw, 1.2rem);
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--text);
-    text-decoration: none;
-    font-weight: 600;
+    opacity: 0.88;
   }
-  .button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
+  .glyph {
+    width: 10px;
+    height: 10px;
+    transform: rotate(45deg);
+    border-radius: 2px;
+    background: var(--gradient);
   }
-  .button.primary:hover {
-    background: var(--accent-strong);
-    color: #fff;
+  .strip-note {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
   }
+
+  /* Sections */
   .section {
-    padding-top: 4rem;
+    padding-top: clamp(4rem, 8vw, 6.5rem);
   }
   .section h2 {
-    font-size: clamp(1.5rem, 3vw, 2rem);
-    letter-spacing: -0.02em;
-    margin: 0 0 0.8rem;
+    font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+    letter-spacing: -0.03em;
+    margin: 0 0 1rem;
+    max-width: 24ch;
+  }
+  .stats-section {
+    padding-top: clamp(2.5rem, 5vw, 4rem);
+  }
+  #features-title {
+    max-width: 30ch;
+  }
+  .eyebrow {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+  .muted {
+    color: var(--text-muted);
   }
   .split {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
     align-items: start;
   }
-  @media (min-width: 860px) {
+  @media (min-width: 900px) {
     .split {
-      grid-template-columns: 1.1fr 1fr;
-      gap: 3rem;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 3.5rem;
+    }
+    .policy-split {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
     }
   }
-  .steps {
-    margin: 0;
-    padding-left: 1.2rem;
-    display: grid;
-    gap: 0.9rem;
+  .split p {
+    color: var(--text-muted);
   }
-  .diagram {
-    margin: 2.5rem 0 0;
-    padding: 1rem;
+
+  /* Stats */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+    gap: 1px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
+    border-radius: var(--radius-lg);
+    background: var(--border);
+    overflow: hidden;
     box-shadow: var(--shadow);
   }
-  .diagram-scroll {
-    overflow-x: auto;
+  .stat {
+    display: grid;
+    align-content: start;
+    gap: 0.5rem;
+    padding: 1.5rem 1.4rem;
+    background: var(--bg-raised);
   }
-  .diagram img {
-    display: block;
-    margin: 0 auto;
-    /* Below this width the labels are unreadable: scroll instead. */
-    min-width: 640px;
-    max-width: 100%;
-    height: auto;
+  .stat-value {
+    font-size: clamp(2rem, 4vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    line-height: 1;
   }
-  figcaption {
-    margin-top: 0.6rem;
+  .stat-unit {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: 0;
+    color: var(--text);
+  }
+  .stat-label {
     color: var(--text-muted);
     font-size: 0.9rem;
-    text-align: center;
+    line-height: 1.45;
   }
-  .grid {
+  .stats-note {
+    margin: 0.9rem 0 0;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  /* Why */
+  .steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-    gap: 1rem;
-    margin-top: 1.2rem;
+    gap: 0.8rem;
   }
-  .card {
+  .steps li {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1rem 1.1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: var(--bg-raised);
-    padding: 1.2rem 1.3rem;
+    background: var(--glass);
+  }
+  .step-n {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 1.9rem;
+    height: 1.9rem;
+    border-radius: 8px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    color: var(--on-accent);
+    background: var(--gradient-button);
+  }
+  .flow-wrap {
+    margin-top: 3rem;
+  }
+  .flow-note {
+    margin: 0.9rem 0 0;
+    font-size: 0.88rem;
+    color: var(--text-muted);
+    text-align: center;
+  }
+
+  /* Feature cards */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  .card {
+    position: relative;
+    padding: 1.4rem 1.4rem 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 60%), var(--glass);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    transition: border-color 0.2s, transform 0.2s;
+  }
+  .card:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  }
+  .card-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    margin-bottom: 0.9rem;
+    border-radius: 11px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   }
   .card h3 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.45rem;
     font-size: 1.08rem;
   }
   .card p {
     margin: 0;
     color: var(--text-muted);
+    font-size: 0.94rem;
+    line-height: 1.6;
   }
-  .muted {
-    color: var(--text-muted);
-  }
+
+  /* Integrations table */
   .table-wrap {
-    overflow-x: auto;
+    margin-top: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-raised);
-    margin-top: 1rem;
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    overflow: hidden;
   }
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 0.95rem;
+    font-size: 0.93rem;
   }
   th,
   td {
     text-align: left;
-    padding: 0.7rem 1rem;
+    padding: 0.95rem 1.1rem;
     border-bottom: 1px solid var(--border);
     vertical-align: top;
   }
-  tbody tr:last-child td {
-    border-bottom: 0;
-  }
-  th {
-    font-weight: 600;
+  thead th {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
     background: var(--bg-sunken);
   }
-  .pill {
-    display: inline-block;
+  tbody th {
+    font-weight: 650;
+    min-width: 11rem;
+  }
+  tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  tbody tr:hover {
+    background: var(--accent-soft);
+  }
+  td code {
     white-space: nowrap;
-    padding: 0.1rem 0.55rem;
+  }
+  .note {
+    line-height: 1.55;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+    padding: 0.15rem 0.6rem;
     border-radius: 999px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    border: 1px solid currentColor;
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+  .pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
   }
   .pill.works {
     color: var(--ok);
+    background: var(--ok-soft);
   }
   .pill.progress {
     color: var(--warn);
   }
   .pill.planned {
     color: var(--text-muted);
+  }
+  /* Narrow screens: each row is a card. */
+  @media (max-width: 760px) {
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+    table,
+    tbody,
+    tr,
+    th,
+    td {
+      display: block;
+    }
+    tr {
+      padding: 1rem 1.1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+    th,
+    td {
+      padding: 0;
+      border: 0;
+    }
+    tbody th {
+      font-size: 1rem;
+      margin-bottom: 0.4rem;
+    }
+    td[data-label] {
+      display: inline-block;
+      margin: 0 0.6rem 0.5rem 0;
+    }
+  }
+
+  /* Install */
+  .shell {
+    min-width: 0;
+    border-radius: var(--radius-lg);
+    background: #090c15;
+    border: 1px solid rgb(150 165 255 / 22%);
+    box-shadow: 0 30px 80px -30px rgb(80 100 255 / 35%);
+    overflow: hidden;
+  }
+  .shell-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 0.55rem 0.6rem 0.55rem 1rem;
+    border-bottom: 1px solid rgb(255 255 255 / 7%);
+    background: rgb(255 255 255 / 3%);
+  }
+  .dots {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .dots i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 16%);
+  }
+  .shell-title {
+    flex: 1;
+    color: #95a0b8;
+    font-size: 0.78rem;
+    font-family: var(--font-mono);
+  }
+  .copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 7px;
+    border: 1px solid rgb(255 255 255 / 16%);
+    background: rgb(255 255 255 / 6%);
+    color: #dfe5f2;
+    font: 600 0.8rem var(--font-sans);
+    cursor: pointer;
+  }
+  .copy:hover {
+    border-color: #9aa8ff;
+  }
+  .copy[hidden] {
+    display: none;
+  }
+  .copy :global(.icon) {
+    width: 15px;
+    height: 15px;
+  }
+  .copy-idle,
+  .copy-done {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .copy-done,
+  .copy.done .copy-idle {
+    display: none;
+  }
+  .copy.done .copy-done {
+    display: inline-flex;
+    color: #4ade9b;
+  }
+  @media (max-width: 560px) {
+    .shell-body,
+    .policy-split :global(pre) {
+      font-size: 0.76rem;
+    }
+  }
+  .shell-body {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent !important;
+    color: #dfe5f2;
+    font-size: 0.84rem;
+    padding: 1.1rem 1.2rem 1.2rem;
+  }
+  .ps {
+    color: #9aa8ff;
+    user-select: none;
+  }
+  .out {
+    color: #95a0b8;
+  }
+
+  /* Closing call to action */
+  .final {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    padding: clamp(2.5rem, 6vw, 4rem) 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    background:
+      radial-gradient(40rem 16rem at 50% 0%, var(--glow), transparent 70%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 32px 32px,
+      var(--bg-raised);
+    overflow: hidden;
+  }
+  .final h2 {
+    margin: 0 0 0.6rem;
+    max-width: 22ch;
+  }
+  .final p {
+    margin: 0 0 1.6rem;
+    color: var(--text-muted);
+    max-width: 52ch;
+  }
+  .final .cta {
+    justify-content: center;
+  }
+
+  /* Scroll reveal, where the browser drives it from the scroll position; no script. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .reveal {
+        animation-name: reveal;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+      }
+      /* A rule of its own, so the minifier can't fold the timeline into a shorthand. */
+      :where(.reveal) {
+        animation-timeline: view();
+        animation-range: entry 0% entry 30%;
+      }
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 </style>

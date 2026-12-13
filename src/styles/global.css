@@ -1,42 +1,101 @@
-/* Design tokens: light by default, dark when the reader prefers it. */
+/* Design tokens: dark first, light when the reader prefers it. */
 :root {
-  --bg: #fbfaf7;
-  --bg-raised: #ffffff;
-  --bg-sunken: #f2f0ea;
-  --text: #1b1d22;
-  --text-muted: #5b5f6a;
-  --border: #e3e0d8;
-  --accent: #3b4fd9;
-  --accent-strong: #2a3bb3;
-  --accent-soft: #e8ebfd;
-  --ok: #17803d;
-  --warn: #9a5b00;
-  --code-bg: #f2f0ea;
-  --shadow: 0 1px 2px rgb(20 20 30 / 6%), 0 8px 24px rgb(20 20 30 / 6%);
-  --radius: 10px;
-  --max: 1120px;
+  --bg: #070910;
+  --bg-raised: #0e121c;
+  --bg-sunken: #05070c;
+  --glass: rgb(20 26 40 / 55%);
+  --glass-strong: rgb(22 28 44 / 82%);
+  --text: #e9ecf5;
+  --text-muted: #a3acbf;
+  --text-faint: #8790a6;
+  --border: #1e2535;
+  --border-strong: #2c3550;
+  --accent: #8b9bff;
+  --accent-strong: #b0bbff;
+  --accent-2: #3dd8f0;
+  --accent-soft: rgb(139 155 255 / 12%);
+  --on-accent: #070910;
+  --ok: #4ade9b;
+  --ok-soft: rgb(74 222 155 / 12%);
+  --danger: #ff7b85;
+  --danger-soft: rgb(255 123 133 / 12%);
+  --warn: #f2b45a;
+  --code-bg: #0b0f18;
+  --grid-line: rgb(139 155 255 / 7%);
+  --glow: rgb(110 125 255 / 22%);
+  --gradient: linear-gradient(100deg, #9aa8ff 0%, #6fd3ff 50%, #5ef0c0 100%);
+  --gradient-button: linear-gradient(100deg, #8b9bff, #5cc8f5);
+  --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 12px 40px rgb(0 0 0 / 35%);
+  --radius: 12px;
+  --radius-lg: 18px;
+  --max: 1180px;
+  --header-h: 64px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
-  color-scheme: light;
+  --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1115;
-    --bg-raised: #161920;
-    --bg-sunken: #0b0d10;
-    --text: #e7e8ec;
-    --text-muted: #a0a5b1;
-    --border: #262a33;
-    --accent: #8c9bff;
-    --accent-strong: #a9b4ff;
-    --accent-soft: #1d2140;
-    --ok: #4ccb7a;
-    --warn: #e3a64a;
-    --code-bg: #161920;
-    --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
-    color-scheme: dark;
+/* Light: the reader's choice (data-theme, set by /theme.js), else the system's. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f6f7fb;
+    --bg-raised: #ffffff;
+    --bg-sunken: #eceef5;
+    --glass: rgb(255 255 255 / 72%);
+    --glass-strong: rgb(255 255 255 / 90%);
+    --text: #0c1222;
+    --text-muted: #48526a;
+    --text-faint: #5b6479;
+    --border: #dde1ec;
+    --border-strong: #c3c9da;
+    --accent: #3846d1;
+    --accent-strong: #26319e;
+    --accent-2: #0b6f85;
+    --accent-soft: rgb(56 70 209 / 8%);
+    --on-accent: #ffffff;
+    --ok: #0b7a4b;
+    --ok-soft: rgb(11 122 75 / 9%);
+    --danger: #c0262f;
+    --danger-soft: rgb(192 38 47 / 8%);
+    --warn: #8f5200;
+    --code-bg: #f1f3f9;
+    --grid-line: rgb(56 70 209 / 6%);
+    --glow: rgb(56 70 209 / 13%);
+    --gradient: linear-gradient(100deg, #3846d1 0%, #1f5fb8 55%, #0b6f6a 100%);
+    --gradient-button: linear-gradient(100deg, #3846d1, #2a55c0);
+    --shadow: 0 1px 2px rgb(15 20 40 / 5%), 0 10px 30px rgb(15 20 40 / 7%);
+    color-scheme: light;
   }
+}
+
+:root[data-theme="light"] {
+  --bg: #f6f7fb;
+  --bg-raised: #ffffff;
+  --bg-sunken: #eceef5;
+  --glass: rgb(255 255 255 / 72%);
+  --glass-strong: rgb(255 255 255 / 90%);
+  --text: #0c1222;
+  --text-muted: #48526a;
+  --text-faint: #5b6479;
+  --border: #dde1ec;
+  --border-strong: #c3c9da;
+  --accent: #3846d1;
+  --accent-strong: #26319e;
+  --accent-2: #0b6f85;
+  --accent-soft: rgb(56 70 209 / 8%);
+  --on-accent: #ffffff;
+  --ok: #0b7a4b;
+  --ok-soft: rgb(11 122 75 / 9%);
+  --danger: #c0262f;
+  --danger-soft: rgb(192 38 47 / 8%);
+  --warn: #8f5200;
+  --code-bg: #f1f3f9;
+  --grid-line: rgb(56 70 209 / 6%);
+  --glow: rgb(56 70 209 / 13%);
+  --gradient: linear-gradient(100deg, #3846d1 0%, #1f5fb8 55%, #0b6f6a 100%);
+  --gradient-button: linear-gradient(100deg, #3846d1, #2a55c0);
+  --shadow: 0 1px 2px rgb(15 20 40 / 5%), 0 10px 30px rgb(15 20 40 / 7%);
+  color-scheme: light;
 }
 
 *,
@@ -47,19 +106,55 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h) + 16px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 body {
+  position: relative;
   margin: 0;
   background: var(--bg);
   color: var(--text);
   font: 16px/1.65 var(--font-sans);
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+/* The backdrop: a faint grid under a glow, fading out below the fold. */
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 960px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(52rem 24rem at 72% -4rem, var(--glow), transparent 70%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 48px 48px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  text-wrap: balance;
 }
 
 a {
   color: var(--accent);
   text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 a:hover {
   color: var(--accent-strong);
@@ -75,23 +170,31 @@ code,
 pre,
 kbd {
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
 :not(pre) > code {
-  background: var(--code-bg);
+  background: var(--accent-soft);
   border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  padding: 0.08em 0.36em;
+  overflow-wrap: anywhere;
 }
 
+/* Shiki writes both themes' colours; show the one that matches the page. */
 @media (prefers-color-scheme: dark) {
-  .astro-code,
-  .astro-code span {
+  :root:not([data-theme="light"]) .astro-code,
+  :root:not([data-theme="light"]) .astro-code span {
     color: var(--shiki-dark) !important;
     font-style: var(--shiki-dark-font-style) !important;
     font-weight: var(--shiki-dark-font-weight) !important;
   }
+}
+:root[data-theme="dark"] .astro-code,
+:root[data-theme="dark"] .astro-code span {
+  color: var(--shiki-dark) !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
 }
 
 pre {
@@ -100,13 +203,13 @@ pre {
   border-radius: var(--radius);
   padding: 1rem 1.1rem;
   overflow-x: auto;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .container {
   max-width: var(--max);
   margin: 0 auto;
-  padding: 0 16px;
+  padding: 0 20px;
 }
 
 .skip-link {
@@ -117,74 +220,155 @@ pre {
   left: 16px;
   top: 12px;
   background: var(--bg-raised);
+  color: var(--text);
   padding: 0.5rem 0.75rem;
-  border-radius: 6px;
-  z-index: 10;
+  border-radius: 8px;
+  z-index: 20;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent-2);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Buttons, shared by the header and the pages. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--glass);
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+  line-height: 1.2;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.button:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.button.primary {
+  background: var(--gradient-button);
+  border-color: transparent;
+  color: var(--on-accent);
+  box-shadow: 0 6px 24px var(--glow);
+}
+.button.primary:hover {
+  color: var(--on-accent);
+  box-shadow: 0 8px 32px var(--glow);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .button:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.gradient-text {
+  background: var(--gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Long-form text: docs pages and blog posts. */
 .prose {
-  max-width: 72ch;
+  max-width: 74ch;
+  min-width: 0;
 }
 .prose h1 {
-  font-size: clamp(1.9rem, 4vw, 2.4rem);
-  line-height: 1.2;
-  margin: 0 0 0.5rem;
-  letter-spacing: -0.02em;
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  line-height: 1.15;
+  margin: 0 0 0.6rem;
+  letter-spacing: -0.03em;
 }
 .prose h2 {
-  font-size: 1.45rem;
-  margin: 2.4rem 0 0.6rem;
-  letter-spacing: -0.01em;
+  font-size: 1.5rem;
+  margin: 2.6rem 0 0.7rem;
+  padding-top: 1.4rem;
+  border-top: 1px solid var(--border);
 }
 .prose h3 {
   font-size: 1.15rem;
-  margin: 1.8rem 0 0.4rem;
+  margin: 1.9rem 0 0.4rem;
 }
 .prose p,
 .prose ul,
 .prose ol {
-  margin: 0.8rem 0;
+  margin: 0.85rem 0;
 }
 .prose li + li {
-  margin-top: 0.25rem;
+  margin-top: 0.3rem;
+}
+.prose li::marker {
+  color: var(--text-faint);
 }
 .prose table {
-  width: 100%;
+  width: fit-content;
+  max-width: 100%;
   border-collapse: collapse;
-  margin: 1rem 0;
-  font-size: 0.95rem;
+  margin: 1.2rem 0;
+  font-size: 0.93rem;
   display: block;
   overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
 }
 .prose th,
 .prose td {
   text-align: left;
   border-bottom: 1px solid var(--border);
-  padding: 0.5rem 0.75rem 0.5rem 0;
+  padding: 0.55rem 0.85rem;
   vertical-align: top;
 }
+.prose th {
+  background: var(--bg-sunken);
+  font-weight: 600;
+}
+.prose tr:last-child td {
+  border-bottom: 0;
+}
 .prose blockquote {
-  margin: 1rem 0;
-  padding: 0.6rem 1rem;
+  margin: 1.2rem 0;
+  padding: 0.7rem 1.1rem;
+  border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   background: var(--accent-soft);
   border-radius: 0 var(--radius) var(--radius) 0;
 }
+.prose blockquote p {
+  margin: 0.3rem 0;
+}
 .prose img {
   display: block;
-  margin: 1.2rem 0;
+  margin: 1.4rem 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-raised);
 }
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
 .lede {
   color: var(--text-muted);
-  font-size: 1.1rem;
+  font-size: 1.12rem;
   margin: 0 0 1.5rem;
 }
