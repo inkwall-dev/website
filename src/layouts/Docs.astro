@@ -1,32 +1,121 @@
 ---
+import type { MarkdownHeading } from 'astro';
 import { getCollection } from 'astro:content';
 import Base from './Base.astro';
+import Reading from '../components/Reading.astro';
+import Toc from '../components/Toc.astro';
 
 interface Props {
   title: string;
   description: string;
+  // The page's h1, when it isn't its title.
+  heading?: string;
+  // The page's headings, for "On this page".
+  headings?: MarkdownHeading[];
   // Path of the page in the inkwall-website repository, for the edit link.
   source?: string;
 }
 
-const { title, description, source } = Astro.props;
-const pages = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
-const path = Astro.url.pathname.replace(/\/$/, '');
+const { title, description, heading = title, headings = [], source } = Astro.props;
+const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
+// The sidebar's order, which the previous and next links follow too.
+const pages = [{ href: '/docs/', title: 'Overview' }, ...docs.map((p) => ({ href: `/docs/${p.id}/`, title: p.data.title }))];
+const path = Astro.url.pathname.replace(/\/?$/, '/');
+const index = pages.findIndex((p) => p.href === path);
+const current = pages[index];
+const prev = index > 0 ? pages[index - 1] : undefined;
+const next = index >= 0 && index < pages.length - 1 ? pages[index + 1] : undefined;
+const hasToc = headings.filter((h) => h.depth === 2 || h.depth === 3).length > 1;
 ---
-<Base title={title} description={description}>
-  <div class="container docs">
-    <nav class="sidebar" aria-label="Docs">
-      <a href="/docs/" aria-current={path === '/docs' ? 'page' : undefined}>Overview</a>
-      {pages.map((p) => (
-        <a href={`/docs/${p.id}/`} aria-current={path === `/docs/${p.id}` ? 'page' : undefined}>{p.data.title}</a>
-      ))}
-    </nav>
-    <article class="prose">
-      <slot />
-      {source && (
-        <p class="edit"><a href={`https://github.com/inkwall-dev/website/edit/main/${source}`}>Edit this page on GitHub</a></p>
+<Base title={title} description={description} wide>
+  <Reading />
+  <div class:list={['container wide docs', { 'has-toc': hasToc }]}>
+    <details class="docs-menu">
+      <summary>
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+        <span class="menu-label">Docs</span>
+        {current && <span class="menu-current">{current.title}</span>}
+        <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      </summary>
+      <nav aria-label="Docs">
+        <ul class="nav-list">
+          {pages.map((p) => (
+            <li><a href={p.href} aria-current={p.href === path ? 'page' : undefined}>{p.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+    </details>
+
+    <aside class="sidebar-rail">
+      <nav class="sidebar" aria-labelledby="sidebar-title">
+        <h2 id="sidebar-title" class="rail-title">Documentation</h2>
+        <ul class="nav-list">
+          {pages.map((p) => (
+            <li><a href={p.href} aria-current={p.href === path ? 'page' : undefined}>{p.title}</a></li>
+          ))}
+        </ul>
+      </nav>
+    </aside>
+
+    <article class="prose docs-article" data-reading>
+      <header class="doc-head">
+        <nav class="crumbs" aria-label="Breadcrumb">
+          <ol>
+            {index === 0 ? (
+              <li><span aria-current="page">Docs</span></li>
+            ) : (
+              <>
+                <li><a href="/docs/">Docs</a></li>
+                <li><span aria-current="page">{title}</span></li>
+              </>
+            )}
+          </ol>
+        </nav>
+        <h1>{heading}</h1>
+        <slot name="lede"><p class="lede">{description}</p></slot>
+      </header>
+      {hasToc && (
+        <details class="toc-inline">
+          <summary>On this page</summary>
+          <Toc headings={headings} />
+        </details>
       )}
+      <slot />
+      <footer class="doc-foot">
+        {(prev || next) && (
+          <nav class="pager" aria-label="Previous and next pages">
+            {prev && (
+              <a class="pager-link prev" href={prev.href} rel="prev">
+                <span class="pager-dir">Previous</span>
+                <span class="pager-title">{prev.title}</span>
+              </a>
+            )}
+            {next && (
+              <a class="pager-link next" href={next.href} rel="next">
+                <span class="pager-dir">Next</span>
+                <span class="pager-title">{next.title}</span>
+              </a>
+            )}
+          </nav>
+        )}
+        {source && (
+          <p class="edit">
+            <a href={`https://github.com/inkwall-dev/website/edit/main/${source}`}>
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Z M13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /></svg>
+              Edit this page on GitHub
+            </a>
+          </p>
+        )}
+      </footer>
     </article>
+
+    {hasToc && (
+      <aside class="toc-rail">
+        <div class="toc-sticky">
+          <Toc headings={headings} id="toc-title" />
+        </div>
+      </aside>
+    )}
   </div>
 </Base>
 
@@ -34,55 +123,232 @@ const path = Astro.url.pathname.replace(/\/$/, '');
   .docs {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 1.5rem;
-    padding-top: 2.5rem;
+    gap: 1.25rem;
+    padding-top: 1.25rem;
   }
-  .sidebar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.2rem 0.4rem;
-    padding: 0.6rem;
+  .sidebar-rail,
+  .toc-rail {
+    display: none;
+  }
+
+  /* Narrow screens: the docs list folds away above the page. */
+  .docs-menu {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--glass);
-    font-size: 0.92rem;
   }
-  .sidebar a {
+  .docs-menu summary {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.7rem 0.95rem;
+    cursor: pointer;
+    list-style: none;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .docs-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .menu-label {
+    color: var(--text-muted);
+    font-weight: 550;
+  }
+  .menu-current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .menu-label + .menu-current::before {
+    content: '/' / '';
+    margin-right: 0.6rem;
+    color: var(--text-faint);
+    font-weight: 400;
+  }
+  .chevron {
+    margin-left: auto;
+    flex: none;
+    color: var(--text-muted);
+  }
+  .docs-menu[open] .chevron {
+    transform: rotate(180deg);
+  }
+  .docs-menu nav {
+    padding: 0.2rem 0.5rem 0.6rem;
+    border-top: 1px solid var(--border);
+  }
+  .docs-menu .nav-list {
+    columns: 2 11rem;
+    column-gap: 0.5rem;
+    padding-top: 0.4rem;
+  }
+
+  .nav-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .nav-list li {
+    break-inside: avoid;
+  }
+  .nav-list a {
+    display: block;
+    padding: 0.34rem 0.7rem;
+    border-radius: 7px;
     color: var(--text-muted);
     text-decoration: none;
-    padding: 0.3rem 0.65rem;
-    border-radius: 7px;
+    font-size: 0.92rem;
     line-height: 1.4;
   }
-  .sidebar a:hover {
+  .nav-list a:hover {
     color: var(--text);
     background: var(--accent-soft);
   }
-  .sidebar a[aria-current='page'] {
+  .nav-list a[aria-current='page'] {
     color: var(--text);
     background: var(--accent-soft);
     font-weight: 600;
     box-shadow: inset 2px 0 0 var(--accent);
   }
-  @media (min-width: 860px) {
+
+  .rail-title {
+    margin: 0 0 0.6rem 0.7rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: var(--text-faint);
+  }
+
+  /* "On this page" in the article, until there is room for the rail. */
+  .toc-inline {
+    margin: 0 0 1.5rem;
+    max-width: var(--measure);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--glass);
+  }
+  .toc-inline summary {
+    padding: 0.6rem 0.95rem;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .toc-inline :global(.toc-nav) {
+    padding: 0 0.95rem 0.8rem;
+  }
+
+  @media (min-width: 960px) {
     .docs {
-      grid-template-columns: 240px minmax(0, 1fr);
-      gap: 3.5rem;
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 2.5rem;
+      padding-top: 2.25rem;
+    }
+    .docs-menu {
+      display: none;
+    }
+    .sidebar-rail {
+      display: block;
     }
     .sidebar {
       position: sticky;
       top: calc(var(--header-h) + 1.5rem);
-      align-self: start;
-      flex-direction: column;
-      flex-wrap: nowrap;
       max-height: calc(100vh - var(--header-h) - 3rem);
       overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: 0.2rem 0.3rem 1rem 0;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
     }
   }
+  @media (min-width: 1280px) {
+    .docs.has-toc {
+      grid-template-columns: 220px minmax(0, 1fr) 196px;
+      gap: 2.25rem;
+    }
+    .toc-rail {
+      display: block;
+    }
+    .toc-inline {
+      display: none;
+    }
+    .toc-sticky {
+      position: sticky;
+      top: calc(var(--header-h) + 1.5rem);
+      max-height: calc(100vh - var(--header-h) - 3rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-bottom: 1rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border-strong) transparent;
+    }
+  }
+  @media (min-width: 1600px) {
+    .docs {
+      grid-template-columns: 250px minmax(0, 1fr);
+      gap: 3.5rem;
+    }
+    .docs.has-toc {
+      grid-template-columns: 250px minmax(0, 1fr) 230px;
+    }
+  }
+
+  .doc-head {
+    margin-bottom: 1.6rem;
+  }
+  /* On narrow screens the docs menu above says where the page is. */
+  @media (max-width: 959px) {
+    .crumbs {
+      display: none;
+    }
+  }
+  .crumbs ol {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0 0 0.9rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .crumbs li + li::before {
+    content: '/' / '';
+    margin-right: 0.4rem;
+    color: var(--text-faint);
+    font-weight: 400;
+  }
+  .crumbs a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .crumbs a:hover {
+    text-decoration: underline;
+  }
+  .crumbs [aria-current] {
+    color: var(--text-muted);
+  }
+
+  .doc-foot {
+    margin-top: 3.5rem;
+  }
   .edit {
-    margin-top: 3rem;
-    padding-top: 1.2rem;
+    margin: 1.8rem 0 0;
+    padding-top: 1.1rem;
     border-top: 1px solid var(--border);
     font-size: 0.9rem;
+  }
+  .edit a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .edit a:hover {
+    color: var(--accent);
   }
 </style>

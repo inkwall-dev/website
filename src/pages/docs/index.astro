@@ -4,14 +4,13 @@ import Docs from '../../layouts/Docs.astro';
 
 const pages = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
 ---
-<Docs title="Docs" description="Inkwall documentation: getting started, upgrading, how it works, policies, operations, guides and the roadmap.">
-  <h1>Documentation</h1>
-  <p class="lede">
+<Docs title="Docs" heading="Documentation" description="Inkwall documentation: getting started, upgrading, how it works, policies, operations, guides and the roadmap.">
+  <p class="lede" slot="lede">
     These pages cover Inkwall v0.7.0: Traefik with Ingress, IngressRoute and HTTPRoute routes, Envoy Gateway and Istio with HTTPRoute routes, Istio's VirtualServices, and the HAProxy Kubernetes Ingress Controller's Ingresses, installed with Helm; and an Envoy or HAProxy you configure yourself. What isn't built yet
     is on the <a href="/docs/roadmap/">roadmap</a>. The <a href="https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/README.md">docs
     index</a> and the design documents in the <a href="https://github.com/inkwall-dev/inkwall/tree/v0.7.0/docs/design">main repository</a> go deeper, and its <a href="https://github.com/inkwall-dev/inkwall/blob/v0.7.0/docs/glossary.md">glossary</a> defines Inkwall's terms.
   </p>
-  <ul class="toc">
+  <ul class="doc-cards">
     {pages.map((p) => (
       <li>
         <a href={`/docs/${p.id}/`}>{p.data.title}</a>
@@ -22,25 +21,55 @@ const pages = (await getCollection('docs')).sort((a, b) => a.data.order - b.data
 </Docs>
 
 <style>
-  .toc {
+  .doc-cards {
     list-style: none;
+    margin: 2rem 0 0;
     padding: 0;
     display: grid;
-    gap: 0.8rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 1rem;
   }
-  .toc li {
+  .doc-cards li {
+    position: relative;
     display: grid;
-    gap: 0.1rem;
+    align-content: start;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 1.05rem 1.2rem 1.15rem;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 0.9rem 1.1rem;
-    background: var(--bg-raised);
+    background: var(--glass);
   }
-  .toc a {
-    font-weight: 600;
+  .doc-cards li:hover {
+    border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+    box-shadow: 0 6px 24px var(--glow);
+  }
+  .doc-cards a {
+    color: var(--text);
+    font-weight: 650;
+    font-size: 1.05rem;
     text-decoration: none;
   }
-  .toc span {
+  /* The whole card is the link's target. */
+  .doc-cards a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .doc-cards li:hover a {
+    color: var(--accent);
+  }
+  .doc-cards a:focus-visible {
+    outline: none;
+  }
+  .doc-cards a:focus-visible::after {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+  .doc-cards span {
     color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.55;
   }
 </style>

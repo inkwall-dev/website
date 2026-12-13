@@ -1,0 +1,32 @@
+---
+// The reading-progress bar of a docs page or blog post, and the script
+// behind it, the copy buttons and the table of contents' current section.
+// Without JavaScript the bar stays hidden.
+---
+<div class="read-progress" aria-hidden="true" hidden><span></span></div>
+
+<script>
+  import '../scripts/reading.ts';
+</script>
+
+<style>
+  .read-progress {
+    position: fixed;
+    top: var(--header-h);
+    left: 0;
+    right: 0;
+    z-index: 11;
+    height: 2px;
+    pointer-events: none;
+  }
+  .read-progress[hidden] {
+    display: none;
+  }
+  .read-progress span {
+    display: block;
+    height: 100%;
+    background: var(--gradient);
+    transform-origin: 0 50%;
+    transform: scaleX(var(--progress, 0));
+  }
+</style>

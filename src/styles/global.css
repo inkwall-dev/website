@@ -28,7 +28,10 @@
   --shadow: 0 1px 0 rgb(255 255 255 / 4%) inset, 0 12px 40px rgb(0 0 0 / 35%);
   --radius: 12px;
   --radius-lg: 18px;
-  --max: 1180px;
+  --max: 1320px;
+  --max-wide: 1640px;
+  /* The line length of running text in the docs and the blog. */
+  --measure: 46rem;
   --header-h: 64px;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -174,11 +177,13 @@ kbd {
 }
 
 :not(pre) > code {
-  background: var(--accent-soft);
-  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--border));
   border-radius: 6px;
   padding: 0.08em 0.36em;
   overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 /* Shiki writes both themes' colours; show the one that matches the page. */
@@ -210,6 +215,9 @@ pre {
   max-width: var(--max);
   margin: 0 auto;
   padding: 0 20px;
+}
+.container.wide {
+  max-width: var(--max-wide);
 }
 
 .skip-link {
@@ -286,26 +294,83 @@ pre {
   color: transparent;
 }
 
-/* Long-form text: docs pages and blog posts. */
+/* Long-form text: docs pages and blog posts. Running text keeps a
+   comfortable line length; code, tables and figures take the full width. */
 .prose {
-  max-width: 74ch;
   min-width: 0;
 }
+.prose > :where(p, ul:not([class]), ol:not([class]), dl, .callout, .lede, header) {
+  max-width: var(--measure);
+}
 .prose h1 {
-  font-size: clamp(1.9rem, 4vw, 2.5rem);
-  line-height: 1.15;
-  margin: 0 0 0.6rem;
+  font-size: clamp(1.9rem, 3.6vw, 2.6rem);
+  line-height: 1.12;
+  margin: 0 0 0.7rem;
   letter-spacing: -0.03em;
+  max-width: 30ch;
 }
 .prose h2 {
   font-size: 1.5rem;
   margin: 2.6rem 0 0.7rem;
-  padding-top: 1.4rem;
-  border-top: 1px solid var(--border);
 }
 .prose h3 {
-  font-size: 1.15rem;
+  font-size: 1.17rem;
   margin: 1.9rem 0 0.4rem;
+}
+.prose h4 {
+  font-size: 1rem;
+  margin: 1.5rem 0 0.3rem;
+}
+
+/* Headings with an anchor link that shows on hover and focus. */
+.prose .heading {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: var(--measure);
+}
+.prose .heading :is(h2, h3, h4) {
+  margin: 0;
+}
+.prose .heading-h2 {
+  max-width: none;
+  margin: 3rem 0 0.8rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid var(--border);
+}
+.prose .heading-h3 {
+  margin: 2.1rem 0 0.45rem;
+}
+.prose .heading-h4 {
+  margin: 1.6rem 0 0.3rem;
+}
+.anchor {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 6px;
+  color: var(--text-faint);
+  opacity: 0;
+}
+.heading:hover .anchor,
+.anchor:focus-visible {
+  opacity: 1;
+}
+.anchor:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+@media (hover: none) {
+  .anchor {
+    opacity: 0.7;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .anchor {
+    transition: opacity 0.15s;
+  }
 }
 .prose p,
 .prose ul,
@@ -318,46 +383,230 @@ pre {
 .prose li::marker {
   color: var(--text-faint);
 }
-.prose table {
-  width: fit-content;
-  max-width: 100%;
-  border-collapse: collapse;
-  margin: 1.2rem 0;
-  font-size: 0.93rem;
+.prose :where(p, li) a {
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.prose :where(p, li) a:hover {
+  text-decoration-color: currentColor;
+}
+.prose strong {
+  color: var(--text);
+  font-weight: 650;
+}
+.lede {
+  color: var(--text-muted);
+  font-size: 1.12rem;
+  margin: 0 0 1.5rem;
+}
+
+/* Code blocks: a header with the language and a copy button, then the
+   code. Lines wrap, under their own indent, rather than scroll sideways. */
+.code-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.3rem;
+  margin-top: 1.3rem;
+  padding: 0.25rem 0.4rem 0.25rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: color-mix(in srgb, var(--bg-sunken) 55%, var(--code-bg));
+}
+.code-lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.code-lang::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.8;
+}
+.code-head:is([data-lang="console"], [data-lang="sh"]) .code-lang::before {
+  background: var(--ok);
+}
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  font: 600 0.78rem/1 var(--font-sans);
+  cursor: pointer;
+}
+.copy[hidden] {
+  display: none;
+}
+.copy:hover {
+  color: var(--text);
+  background: var(--accent-soft);
+  border-color: var(--border);
+}
+.copy:focus-visible {
+  outline-offset: 0;
+}
+.copy.done {
+  color: var(--ok);
+}
+.code-head + pre {
+  margin: 0 0 1.5rem;
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+  padding: 0.85rem 1rem 0.95rem;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: visible !important;
+  tab-size: 2;
+}
+.code-head + pre code {
   display: block;
+  font-size: 1em;
+}
+.code-head + pre .line {
+  display: inline-block;
+  width: 100%;
+  padding-left: calc(var(--indent, 0ch) + 2ch);
+  text-indent: calc(-1 * (var(--indent, 0ch) + 2ch));
+}
+.code-head + pre:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Callouts: a note to the reader, with an icon. */
+.prose .callout {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.8rem;
+  margin: 1.4rem 0;
+  padding: 0.95rem 1.15rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--border));
+  border-radius: var(--radius);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    var(--glass);
+}
+.callout > :not(.callout-icon) {
+  grid-column: 2;
+}
+.callout-icon {
+  grid-row: 1 / span 99;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.callout > :nth-child(2) {
+  margin-top: 0.15rem;
+}
+.callout > :last-child {
+  margin-bottom: 0;
+}
+
+/* Tables fill the width; on narrow screens each row stacks as a card
+   with the column names (data-label, from src/lib/markdown.mjs). */
+.prose .table-wrap {
+  margin: 1.4rem 0 1.6rem;
   overflow-x: auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-raised);
 }
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
 .prose th,
 .prose td {
   text-align: left;
   border-bottom: 1px solid var(--border);
-  padding: 0.55rem 0.85rem;
+  padding: 0.6rem 0.9rem;
   vertical-align: top;
 }
 .prose th {
   background: var(--bg-sunken);
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  color: var(--text-muted);
+  white-space: nowrap;
 }
-.prose tr:last-child td {
+.prose tbody tr:last-child td {
   border-bottom: 0;
 }
-.prose blockquote {
-  margin: 1.2rem 0;
-  padding: 0.7rem 1.1rem;
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+.prose tbody tr:hover {
   background: var(--accent-soft);
-  border-radius: 0 var(--radius) var(--radius) 0;
 }
-.prose blockquote p {
-  margin: 0.3rem 0;
+@media (max-width: 640px) {
+  .prose .table-wrap {
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+  .prose table,
+  .prose tbody,
+  .prose tr,
+  .prose td {
+    display: block;
+  }
+  .prose thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .prose tbody tr {
+    margin-bottom: 0.7rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+  }
+  .prose td {
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .prose tbody tr td:last-child {
+    border-bottom: 0;
+  }
+  .prose td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.1rem;
+    font-size: 0.74rem;
+    font-weight: 650;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+}
+
+.prose blockquote {
+  margin: 1.4rem 0;
 }
 .prose img {
   display: block;
-  margin: 1.4rem 0;
+  margin: 1.6rem 0;
+  padding: 1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-raised);
@@ -367,8 +616,45 @@ pre {
   border-top: 1px solid var(--border);
   margin: 2rem 0;
 }
-.lede {
+
+/* Previous and next links at the end of a docs page or blog post. */
+.pager {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+.pager-link {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.95rem 1.15rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--glass);
+  text-decoration: none;
+}
+.pager-link.next {
+  grid-column: -2;
+  text-align: right;
+}
+.pager-link:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 6px 24px var(--glow);
+}
+.pager-dir {
+  font-size: 0.8rem;
   color: var(--text-muted);
-  font-size: 1.12rem;
-  margin: 0 0 1.5rem;
+}
+.pager-link.prev .pager-dir::before {
+  content: "← " / "";
+}
+.pager-link.next .pager-dir::after {
+  content: " →" / "";
+}
+.pager-title {
+  font-weight: 650;
+  font-size: 1.05rem;
+  color: var(--text);
+}
+.pager-link:hover .pager-title {
+  color: var(--accent);
 }
