@@ -20,7 +20,7 @@ has the same app behind Traefik, Envoy Gateway and Istio.
 ## Install
 
 ```sh
-helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.0 \
+helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
   --namespace inkwall-system --create-namespace
 kubectl -n inkwall-system rollout status deployment/inkwall-operator
 ```
