@@ -155,6 +155,13 @@ Nothing below changes a policy you have until you set the new fields.
   webhooks from the chart.
 - **The operator pod mounts the ServiceAccount's token in the operator's container only**, not in
   the `geoipupdate` or any other sidecar. With your own manifests, do the same.
+- **A new operator leader doesn't forget engines that haven't reconnected.** A replica that stops
+  now marks its engine report `stoppedAt` instead of deleting it, and the leader keeps the engines
+  it holds back while they are away in the `inkwall-held-engines` ConfigMap. Before, after a
+  rollout of the operator, an engine still on its reconnect backoff (raw Envoy, the standalone
+  proxy) didn't hold an edited policy back, which could be `Enforced` before that engine ran it.
+  The leader deletes stopped reports a few minutes later. During the upgrade to 0.7.0 itself, the
+  0.6.x replicas still delete their reports, so this holds from the next rollout on.
 - **New RBAC** with your own ClusterRoles (the chart's grant them): `update` on
   `wafiplists/status`, and for the HAProxy controller 3.4, `get` on `ingress.v3.haproxy.org`
   `globals` and on Services.

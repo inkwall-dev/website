@@ -102,7 +102,7 @@ nowhere in `Standalone` mode.
 ## Measured
 
 A battle test measures what Inkwall costs and what it gets wrong, on a laptop anyone can match:
-the latency below for 0.7.0-rc.1, the false positives and the soak before 0.6.0. The tools are in the repository
+the latency below for 0.7.0-rc.1, the soak for 0.7.0-rc.2, and the false positives before 0.6.0. The tools are in the repository
 ([battle test](https://github.com/inkwall-dev/inkwall/blob/v0.7.0/CONTRIBUTING.md#battle-test)),
 to run on your own machine and traffic.
 
@@ -152,23 +152,27 @@ text: start in `Detect` mode, and tune with `inkwallctl tune`.
 
 **Soak with chaos** (`make kind-soak`): every proxy on one cluster with steady clean and attack
 traffic, while the operator, an engine, a proxy pod, the API server and the bundle distribution
-are taken down in turn. One hour, 5 requests per second per proxy (one in five an attack), one
-failure every 10 minutes:
+are taken down in turn. 0.7.0-rc.2 ran 24 hours at 5 requests per second per proxy (one in five
+an attack), with a failure every 15 minutes (91 in all) and a policy edit checked by a canary
+about every 9 minutes:
 
-| Proxy | Clean requests | Attacks denied | Attacks through | p50 / worst p99 |
+| Proxy | Clean requests answered | Attacks denied | Attacks through | p50 / worst p99 outside chaos |
 |---|---|---|---|---|
-| Traefik | 14,399 | 3,599 | 0 | 2.2 / 112 ms |
-| Envoy Gateway | 14,398 | 3,599 | 0 | 2.4 / 36 ms |
-| Istio | 14,399 | 3,599 | 0 | 2.8 / 34 ms |
-| HAProxy | 14,378 | 3,594 | 0 | 1.8 / 32 ms |
-| raw Envoy | 14,399 | 3,599 | 0 | 2.2 / 41 ms |
-| standalone proxy | 14,399 | 3,599 | 0 | 1.7 / 41 ms |
+| Traefik | 345,591 | 86,398 | 0 | 2.2 / 393 ms |
+| Envoy Gateway | 345,529 | 86,381 | 0 | 2.4 / 79 ms |
+| Istio | 345,588 | 86,396 | 0 | 2.8 / 1,297 ms |
+| HAProxy | 345,343 | 86,329 | 0 | 1.8 / 163 ms |
+| raw Envoy | 345,576 | 86,393 | 0 | 2.4 / 30 ms |
+| standalone proxy | 345,571 | 86,392 | 0 | 1.7 / 85 ms |
 
-No attack reached the app and no clean request was denied. Each failure was recovered from in
-3 to 30 seconds, and the engines stayed at 62 to 68 MiB, none growing more than 3 MiB. One status
-claim came early: a policy edit made seconds after the API server came back was reported
-`Enforced` through raw Envoy about 10 seconds before its engine ran it; attacks were still denied
-([#675](https://github.com/inkwall-dev/inkwall/issues/675)).
+No attack reached the app, no clean request was denied outside a failure, and at most 3 requests
+per proxy failed outside one. Every failure and edit was recovered from within 5 minutes; no
+status claimed protection that its canary disproved (7,671 checks); the engines and the operator
+didn't grow (under 5 MiB each). Rate limits held in every burst, and with the SIEM sink failing,
+then down for 10 minutes, the engines dropped no event and requests' p99 didn't move. The soak
+of 0.7.0-rc.1 found one early claim, a policy `Enforced` through raw Envoy before an engine that
+hadn't reconnected after an operator rollout ran it; 0.7.0 fixes it
+([#922](https://github.com/inkwall-dev/inkwall/issues/922)).
 
 ## When inspection fails
 
