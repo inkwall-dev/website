@@ -1,6 +1,6 @@
 ---
 title: Roadmap
-description: What each release ships, from v0.1.0 to v0.6.1, and what v0.7.0 and v1.0.0 bring.
+description: What each release ships, from v0.1.0 to v0.7.0, and what v1.0.0 brings.
 order: 11
 ---
 
@@ -258,45 +258,85 @@ docs, security and battle-test scan that followed v0.6.0:
 - A rule set ending in an open `chain` is refused; a panic on one proxy connection no longer stops
   the engine; the first event of an SSE stream that starts with a byte order mark is inspected.
 
-## v0.7.0: the first release to run in production, next
+## v0.6.2 to v0.6.4, with v0.5.5 to v0.5.7 and v0.4.4 to v0.4.6: security fixes
+
+Patch releases for every supported minor version
+([v0.6.2](https://github.com/inkwall-dev/inkwall/milestone/26),
+[v0.6.3](https://github.com/inkwall-dev/inkwall/milestone/27),
+[v0.6.4](https://github.com/inkwall-dev/inkwall/milestone/28)), each fix in all three:
+
+- [GHSA-78c8-6gh2-87hw](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-78c8-6gh2-87hw)
+  (medium, 0.6.2, 0.5.5, 0.4.4): with `body.grpcMessages: Inspect`, gRPC fields encoded as groups
+  weren't read. They are read like nested messages.
+- [GHSA-4v7q-753g-p98h](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-4v7q-753g-p98h)
+  (high, 0.6.3, 0.5.6, 0.4.5): a policy the webhook accepted but the engine couldn't compile made
+  engines refuse the whole bundle, stopping every other tenant's changes. Such a policy is now left
+  out, with `InvalidSpec` or `RuleSetsIncompatible` in its status.
+- [GHSA-w6pv-4769-xr6f](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-w6pv-4769-xr6f)
+  (high, same releases): deeply nested protobuf groups took CPU growing with the square of their
+  depth, outside the evaluation timeout. They are read in linear time, inside the deadline.
+- [GHSA-vg43-8vv5-x822](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-vg43-8vv5-x822)
+  (medium, same releases): a gRPC field whose bytes also parse as a nested message had its own text
+  left unchecked. Its whole text is checked too.
+- [GHSA-9wfh-2m97-vrr5](https://github.com/inkwall-dev/inkwall/security/advisories/GHSA-9wfh-2m97-vrr5)
+  (high, 0.6.4, 0.5.7, 0.4.6): a tenant could push the bundle over its size limit, so no tenant's
+  changes reached the engines. The operator now holds back only the largest shares' changes
+  (`spec.bundle.namespaceShare`), keeps room for cluster rule sets (`spec.bundle.clusterReserve`),
+  and publishes the rest.
+
+## v0.7.0: the first release to run in production
 
 The [milestone](https://github.com/inkwall-dev/inkwall/milestone/25) is the release to start
-testing Inkwall in production with: the features a production deployment needs, and everything
-left open after v0.6.1. It is tagged only when its
-[release gate](https://github.com/inkwall-dev/inkwall/issues/727) passes: a 24-hour soak with chaos,
-false positives measured on more applications, a first install by a new user from the docs alone,
-a security review of everything new, and upgrades and rollback tested for every proxy.
+running Inkwall in production with: the features a production deployment needs, and everything
+left open after v0.6.1. It was tagged once its
+[release gate](https://github.com/inkwall-dev/inkwall/issues/727) passed: a 24-hour soak with
+chaos, false positives measured on more applications, a security review of everything new, and
+upgrades and rollback tested for every proxy.
 
-- **Rate limits** in policies, answered with `429`
-  ([#705](https://github.com/inkwall-dev/inkwall/issues/705)).
-- **Geo blocking**: allow or deny clients by country, with a GeoIP database you provide
+- **[Rate limits](/docs/rate-limits/)** in policies, answered with `429` and `Retry-After` through
+  every proxy ([#705](https://github.com/inkwall-dev/inkwall/issues/705)).
+- **[Geo blocking](/docs/geo-blocking/)**: allow or deny clients by country, with a country
+  database you mount or MaxMind's `geoipupdate`
   ([#724](https://github.com/inkwall-dev/inkwall/issues/724)).
-- **Security events to your SIEM** (Splunk, Elastic, Loki and others) without the control plane
+- **[SIEM export](/docs/siem-export/)**: security events to Splunk, Elastic, Loki, Datadog,
+  Sentinel or an OpenTelemetry Collector, without the control plane
   ([#723](https://github.com/inkwall-dev/inkwall/issues/723)).
-- **Custom denial responses** per policy: an HTML page or a JSON document
-  ([#725](https://github.com/inkwall-dev/inkwall/issues/725)).
-- **An audit log** of who changed which policy, and when
-  ([#726](https://github.com/inkwall-dev/inkwall/issues/726)).
-- **Protecting LLM APIs** against the OWASP Top 10 for LLM applications
-  ([#277](https://github.com/inkwall-dev/inkwall/issues/277)), and **gRPC messages read with their
-  schema** ([#316](https://github.com/inkwall-dev/inkwall/issues/316)).
-- **Status you can trust everywhere**: Envoy Gateway's routes proven like Istio's and HAProxy's
-  ([#604](https://github.com/inkwall-dev/inkwall/issues/604)), and HAProxy telling a response body
-  cut short from a whole one ([#559](https://github.com/inkwall-dev/inkwall/issues/559)).
-- **The API reviewed before v1**, so v1.0.0 is a clean promotion
+- **[Denial responses](/docs/denial-responses/)** per policy: an HTML page or a JSON document, with
+  the request ID ([#725](https://github.com/inkwall-dev/inkwall/issues/725)).
+- **An [audit log](/docs/audit-log/)** of who changed which policy, rule set, IP list or
+  `InkwallConfig`, and when ([#726](https://github.com/inkwall-dev/inkwall/issues/726)).
+- **[LLM APIs](/docs/llm-apis/)**: checks on what clients send to OpenAI-compatible and Anthropic
+  endpoints, and rate limits weighted by tokens
+  ([#277](https://github.com/inkwall-dev/inkwall/issues/277)).
+- **[gRPC messages read with their schema](/docs/grpc/#messages-with-their-schema)**
+  ([#316](https://github.com/inkwall-dev/inkwall/issues/316)).
+- **Status you can trust everywhere**: Envoy Gateway's routes proven by the operator's probe, like
+  Istio's and HAProxy's ([#604](https://github.com/inkwall-dev/inkwall/issues/604)), and HAProxy
+  telling a response body cut short from a whole one
+  ([#559](https://github.com/inkwall-dev/inkwall/issues/559)).
+- **The API reviewed before v1**: CRS settings under `ruleSets[].crs`, references shaped for v1,
+  defaults in the API, and an [API compatibility](/docs/api-compatibility/) policy
   ([#708](https://github.com/inkwall-dev/inkwall/issues/708)).
-- **Easier to adopt**: a production checklist
+- **Easier to adopt**: a [production checklist](/docs/production/)
   ([#709](https://github.com/inkwall-dev/inkwall/issues/709)), and
-  `inkwallctl migrate ingress-nginx` placing rules that must run first before the CRS
-  ([#554](https://github.com/inkwall-dev/inkwall/issues/554)).
-- WebSocket messages through Envoy ([#313](https://github.com/inkwall-dev/inkwall/issues/313))
-  are in the milestone too, but depend on a change in Envoy's `ext_proc`.
+  `inkwallctl migrate ingress-nginx` placing rules that ran before the CRS in a `BeforeCRS` rule
+  set ([#554](https://github.com/inkwall-dev/inkwall/issues/554)).
+- Every fix of v0.6.2 to v0.6.4, above.
 
-## v1.0.0: a stable API
+## v1.0.0: a stable API, next
 
-The CRDs out of `v1alpha1`, with an upgrade path and a compatibility promise.
+The [milestone](https://github.com/inkwall-dev/inkwall/milestone/3) promotes the API: the CRDs
+out of `v1alpha1` into `v1`, with a conversion webhook for `WAFPolicy`, a preflight that lists
+objects still using deprecated fields, and the compatibility promise of
+[API compatibility](/docs/api-compatibility/) made binding
+([#64](https://github.com/inkwall-dev/inkwall/issues/64),
+[#286](https://github.com/inkwall-dev/inkwall/issues/286)). Kubernetes 1.31 becomes the floor
+([#720](https://github.com/inkwall-dev/inkwall/issues/720)), for validation ratcheting.
 
 ## Later
+
+- WebSocket messages through Envoy (Envoy Gateway, Istio, raw Envoy), which needs a change in
+  Envoy's `ext_proc` ([#313](https://github.com/inkwall-dev/inkwall/issues/313)).
 
 Nothing else is scheduled after v1.0.0 yet.
 
