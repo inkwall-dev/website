@@ -1,0 +1,387 @@
+---
+// The request path, animated: a clean request goes through the proxy, the
+// engine allows it and the app answers; an attack stops at the engine with a
+// 403. With reduced motion it is a still diagram with both outcomes written out.
+---
+<figure class="flow" aria-labelledby="flow-cap">
+  <div class="lane">
+    <div class="node client">
+      <span class="node-label">Client</span>
+      <span class="node-sub">any HTTP client</span>
+      <span class="tag deny-tag" aria-hidden="true">403</span>
+    </div>
+    <div class="wire w1" aria-hidden="true"><i class="pkt ok"></i><i class="pkt bad"></i></div>
+    <div class="pod">
+      <span class="pod-label">The proxy's pod</span>
+      <div class="node proxy">
+        <span class="node-label">Proxy</span>
+        <span class="node-sub">Traefik, Envoy Gateway, Istio, HAProxy…</span>
+      </div>
+      <div class="hook" aria-hidden="true"><span>its own hook</span></div>
+      <div class="node engine">
+        <span class="node-label">inkwall-engine</span>
+        <span class="node-sub">Coraza + Core Rule Set</span>
+        <span class="verdicts" aria-hidden="true">
+          <span class="v v-allow">allow</span>
+          <span class="v v-deny">deny 403</span>
+        </span>
+      </div>
+    </div>
+    <div class="wire w2" aria-hidden="true"><i class="pkt ok"></i></div>
+    <div class="node app">
+      <span class="node-label">Your app</span>
+      <span class="node-sub">only what passed</span>
+      <span class="tag ok-tag" aria-hidden="true">200</span>
+    </div>
+  </div>
+  <div class="control">
+    <div class="up" aria-hidden="true"></div>
+    <div class="node operator">
+      <span class="node-label">Operator</span>
+      <span class="node-sub">watches WAFPolicies and routes, sends the engines signed policy bundles</span>
+    </div>
+  </div>
+  <figcaption id="flow-cap">
+    <span class="legend"><i class="sw ok"></i>Clean request: allowed, forwarded to the app</span>
+    <span class="legend"><i class="sw bad"></i>Attack: denied with 403 before it reaches the app</span>
+  </figcaption>
+</figure>
+
+<style>
+  .flow {
+    margin: 0;
+    padding: clamp(1rem, 3vw, 2rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(30rem 14rem at 50% 0%, var(--accent-soft), transparent 70%),
+      var(--glass);
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .lane {
+    display: grid;
+    grid-template-columns: 1fr;
+    justify-items: stretch;
+    gap: 0;
+  }
+  .node {
+    position: relative;
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.8rem 1rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--bg-raised);
+    text-align: center;
+  }
+  .node-label {
+    font-weight: 700;
+    font-size: 0.98rem;
+  }
+  .node-sub {
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  .engine {
+    border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+    box-shadow: 0 0 0 4px var(--accent-soft), 0 0 40px -8px var(--glow);
+  }
+  .engine .node-label {
+    font-family: var(--font-mono);
+    font-size: 0.92rem;
+  }
+  .pod {
+    position: relative;
+    display: grid;
+    gap: 0;
+    padding: 1.6rem 0.8rem 0.8rem;
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+  }
+  .pod-label {
+    position: absolute;
+    top: 0.35rem;
+    left: 0.9rem;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-faint);
+  }
+  .hook {
+    position: relative;
+    height: 2.2rem;
+    display: grid;
+    place-items: center;
+  }
+  .hook::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    border-left: 2px solid var(--border-strong);
+  }
+  .hook span {
+    position: relative;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 0 0.5rem;
+  }
+  .verdicts {
+    display: flex;
+    justify-content: center;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .v {
+    padding: 0.05rem 0.45rem;
+    border-radius: 6px;
+  }
+  .v-allow {
+    color: var(--ok);
+    background: var(--ok-soft);
+  }
+  .v-deny {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+  .tag {
+    display: none;
+  }
+  .wire {
+    position: relative;
+    height: 2.4rem;
+  }
+  .wire::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    border-left: 2px dashed var(--border-strong);
+  }
+  .pkt {
+    display: none;
+  }
+  .control {
+    display: grid;
+    justify-items: center;
+  }
+  /* On narrow screens the operator sits apart: it is off the request path. */
+  .control {
+    margin-top: 1.4rem;
+    padding-top: 1.2rem;
+    border-top: 1px dashed var(--border-strong);
+  }
+  .up {
+    display: none;
+    height: 2rem;
+    border-left: 2px dashed var(--border-strong);
+  }
+  .operator {
+    max-width: 30rem;
+    width: 100%;
+  }
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.4rem 1.4rem;
+    margin-top: 1.2rem;
+    font-size: 0.86rem;
+    color: var(--text-muted);
+  }
+  .legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .sw {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  .sw.ok,
+  .pkt.ok {
+    background: var(--ok);
+    box-shadow: 0 0 12px var(--ok);
+  }
+  .sw.bad,
+  .pkt.bad {
+    background: var(--danger);
+    box-shadow: 0 0 12px var(--danger);
+  }
+
+  @media (min-width: 900px) {
+    .lane {
+      grid-template-columns: 1fr 4rem 1.5fr 4rem 1fr;
+      align-items: center;
+    }
+    .wire {
+      height: 2px;
+    }
+    .wire::before {
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: auto;
+      border-left: 0;
+      border-top: 2px dashed var(--border-strong);
+    }
+    .control {
+      grid-template-columns: 1fr 4rem 1.5fr 4rem 1fr;
+    }
+    .control {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
+    .up {
+      display: block;
+    }
+    .up,
+    .operator {
+      grid-column: 3;
+    }
+    .up {
+      justify-self: center;
+    }
+  }
+
+  /* Packets: a clean request travels to the app, then an attack stops at the engine. */
+  @media (prefers-reduced-motion: no-preference) {
+    .pkt {
+      display: block;
+      position: absolute;
+      left: calc(50% - 5px);
+      top: -5px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      opacity: 0;
+      animation-duration: 8s;
+      animation-timing-function: linear;
+      animation-iteration-count: infinite;
+    }
+    .w1 .pkt.ok { animation-name: pkt-v-1; }
+    .w2 .pkt.ok { animation-name: pkt-v-2; }
+    .w1 .pkt.bad { animation-name: pkt-v-3; }
+    .v {
+      animation-duration: 8s;
+      animation-timing-function: ease;
+      animation-iteration-count: infinite;
+      opacity: 0.4;
+    }
+    .v-allow { animation-name: v-allow; }
+    .v-deny { animation-name: v-deny; }
+    .tag {
+      display: block;
+      position: absolute;
+      top: -0.7rem;
+      right: -0.5rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.05rem 0.4rem;
+      border-radius: 6px;
+      opacity: 0;
+      animation-duration: 8s;
+      animation-timing-function: ease;
+      animation-iteration-count: infinite;
+    }
+    .ok-tag {
+      color: var(--ok);
+      background: var(--bg-raised);
+      border: 1px solid var(--ok);
+      animation-name: tag-ok;
+    }
+    .deny-tag {
+      color: var(--danger);
+      background: var(--bg-raised);
+      border: 1px solid var(--danger);
+      animation-name: tag-deny;
+    }
+    .engine {
+      animation: engine-glow 8s ease infinite;
+    }
+    @media (min-width: 900px) {
+      .pkt {
+        top: -6px;
+        left: -6px;
+      }
+      .w1 .pkt.ok { animation-name: pkt-h-1; }
+      .w2 .pkt.ok { animation-name: pkt-h-2; }
+      .w1 .pkt.bad { animation-name: pkt-h-3; }
+    }
+  }
+  /* Clean: 0–12% along the first wire, verdict 14–30%, 30–42% along the second, 200 at 42–55%.
+     Attack: 55–67% along the first wire, verdict 68–90%, 403 back at the client 75–92%. */
+  @keyframes pkt-v-1 {
+    0% { opacity: 1; transform: translateY(0); }
+    12% { opacity: 1; transform: translateY(2.4rem); }
+    13%, 100% { opacity: 0; transform: translateY(2.4rem); }
+  }
+  @keyframes pkt-v-2 {
+    0%, 30% { opacity: 0; transform: translateY(0); }
+    31% { opacity: 1; transform: translateY(0); }
+    42% { opacity: 1; transform: translateY(2.4rem); }
+    43%, 100% { opacity: 0; transform: translateY(2.4rem); }
+  }
+  @keyframes pkt-v-3 {
+    0%, 55% { opacity: 0; transform: translateY(0); }
+    56% { opacity: 1; transform: translateY(0); }
+    67% { opacity: 1; transform: translateY(2.4rem); }
+    68%, 100% { opacity: 0; transform: translateY(2.4rem); }
+  }
+  @keyframes pkt-h-1 {
+    0% { opacity: 1; transform: translateX(0); }
+    12% { opacity: 1; transform: translateX(4rem); }
+    13%, 100% { opacity: 0; transform: translateX(4rem); }
+  }
+  @keyframes pkt-h-2 {
+    0%, 30% { opacity: 0; transform: translateX(0); }
+    31% { opacity: 1; transform: translateX(0); }
+    42% { opacity: 1; transform: translateX(4rem); }
+    43%, 100% { opacity: 0; transform: translateX(4rem); }
+  }
+  @keyframes pkt-h-3 {
+    0%, 55% { opacity: 0; transform: translateX(0); }
+    56% { opacity: 1; transform: translateX(0); }
+    67% { opacity: 1; transform: translateX(4rem); }
+    68%, 100% { opacity: 0; transform: translateX(4rem); }
+  }
+  @keyframes v-allow {
+    0%, 13% { opacity: 0.4; }
+    15%, 30% { opacity: 1; }
+    33%, 100% { opacity: 0.4; }
+  }
+  @keyframes v-deny {
+    0%, 67% { opacity: 0.4; }
+    69%, 90% { opacity: 1; }
+    93%, 100% { opacity: 0.4; }
+  }
+  @keyframes tag-ok {
+    0%, 42% { opacity: 0; transform: translateY(4px); }
+    44%, 55% { opacity: 1; transform: none; }
+    58%, 100% { opacity: 0; }
+  }
+  @keyframes tag-deny {
+    0%, 74% { opacity: 0; transform: translateY(4px); }
+    76%, 92% { opacity: 1; transform: none; }
+    95%, 100% { opacity: 0; }
+  }
+  @keyframes engine-glow {
+    0%, 13%, 33%, 67%, 92%, 100% { box-shadow: 0 0 0 4px var(--accent-soft), 0 0 40px -8px var(--glow); }
+    18%, 26% { box-shadow: 0 0 0 4px var(--ok-soft), 0 0 40px -6px var(--ok); }
+    72%, 86% { box-shadow: 0 0 0 4px var(--danger-soft), 0 0 40px -6px var(--danger); }
+  }
+</style>

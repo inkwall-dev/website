@@ -12,6 +12,9 @@ export default defineConfig({
       themes: { light: 'github-light', dark: 'github-dark' },
     },
   },
+  // Scripts go out as files, never inline, so the Content-Security-Policy
+  // in public/_headers can allow scripts from the site itself only.
+  vite: { build: { assetsInlineLimit: 0 } },
   // Fully static: Cloudflare Pages serves dist/ as is.
   output: 'static',
   trailingSlash: 'ignore',

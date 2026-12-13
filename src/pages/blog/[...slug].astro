@@ -25,7 +25,15 @@ const fmt = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }
     padding-top: 2.5rem;
   }
   .meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0 0 1rem;
+    padding: 0.25rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--glass);
     color: var(--text-muted);
-    font-size: 0.9rem;
+    font-size: 0.85rem;
   }
 </style>

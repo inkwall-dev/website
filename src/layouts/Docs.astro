@@ -33,43 +33,56 @@ const path = Astro.url.pathname.replace(/\/$/, '');
 <style>
   .docs {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
     padding-top: 2.5rem;
-  }
-  @media (min-width: 860px) {
-    .docs {
-      grid-template-columns: 220px 1fr;
-      gap: 3rem;
-    }
-    .sidebar {
-      position: sticky;
-      top: 84px;
-      align-self: start;
-      flex-direction: column;
-      border: 0;
-      padding: 0;
-    }
   }
   .sidebar {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem 1rem;
-    border-bottom: 1px solid var(--border);
-    padding-bottom: 1rem;
-    font-size: 0.95rem;
+    gap: 0.2rem 0.4rem;
+    padding: 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--glass);
+    font-size: 0.92rem;
   }
   .sidebar a {
     color: var(--text-muted);
     text-decoration: none;
-    padding: 0.2rem 0;
+    padding: 0.3rem 0.65rem;
+    border-radius: 7px;
+    line-height: 1.4;
+  }
+  .sidebar a:hover {
+    color: var(--text);
+    background: var(--accent-soft);
   }
   .sidebar a[aria-current='page'] {
-    color: var(--accent);
+    color: var(--text);
+    background: var(--accent-soft);
     font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--accent);
+  }
+  @media (min-width: 860px) {
+    .docs {
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 3.5rem;
+    }
+    .sidebar {
+      position: sticky;
+      top: calc(var(--header-h) + 1.5rem);
+      align-self: start;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      max-height: calc(100vh - var(--header-h) - 3rem);
+      overflow-y: auto;
+    }
   }
   .edit {
     margin-top: 3rem;
+    padding-top: 1.2rem;
+    border-top: 1px solid var(--border);
     font-size: 0.9rem;
   }
 </style>

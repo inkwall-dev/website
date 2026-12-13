@@ -1,0 +1,203 @@
+---
+// One WAFPolicy per route kind. Each example was checked against v0.7.0's
+// API with `inkwallctl test --policy` (strict field validation). The tabs are
+// radio buttons, so they switch without JavaScript.
+import { Code } from 'astro:components';
+
+const tabs = [
+  {
+    id: 'ingress',
+    label: 'Ingress',
+    servedBy: 'Traefik, the HAProxy Kubernetes Ingress Controller',
+    shows: 'Block mode, a health check never inspected, and one rule turned off for one argument on one path.',
+    code: `apiVersion: waf.inkwall.dev/v1alpha1
+kind: WAFPolicy
+metadata:
+  name: storefront
+  namespace: shop
+spec:
+  targetRefs:
+    - {kind: Ingress, name: storefront}
+  mode: Block
+  skip:
+    paths: ["/healthz"]
+  exclusions:
+    - ruleIDs: [942100]
+      when: {path: "/search", argument: q}`,
+  },
+  {
+    id: 'ingressroute',
+    label: 'IngressRoute',
+    servedBy: 'Traefik',
+    shows: 'Detect mode first, with the Core Rule Set at paranoia level 2 and the methods a REST API takes.',
+    code: `apiVersion: waf.inkwall.dev/v1alpha1
+kind: WAFPolicy
+metadata:
+  name: web
+  namespace: shop
+spec:
+  targetRefs:
+    - {group: traefik.io, kind: IngressRoute, name: web}
+  mode: Detect
+  ruleSets:
+    - ref: {kind: ClusterWAFRuleSet, name: owasp-crs-v4}
+      crs:
+        paranoiaLevel: 2
+        allowedMethods: [GET, HEAD, POST, PUT, DELETE]`,
+  },
+  {
+    id: 'httproute',
+    label: 'HTTPRoute',
+    servedBy: 'Traefik, Envoy Gateway, Istio',
+    shows: 'One rule of a Gateway API route, with a rate limit on logins answered with 429.',
+    code: `apiVersion: waf.inkwall.dev/v1alpha1
+kind: WAFPolicy
+metadata:
+  name: api
+  namespace: shop
+spec:
+  targetRefs:
+    - {group: gateway.networking.k8s.io, kind: HTTPRoute, name: api, sectionName: orders}
+  mode: Block
+  rateLimits:
+    - name: login
+      requests: 10
+      period: 1m
+      burst: 20
+      match:
+        paths: ["/login"]
+        methods: [POST]`,
+  },
+  {
+    id: 'virtualservice',
+    label: 'VirtualService',
+    servedBy: 'Istio’s ingress gateways',
+    shows: 'The app’s responses inspected too, for data leaks such as SQL errors and stack traces.',
+    code: `apiVersion: waf.inkwall.dev/v1alpha1
+kind: WAFPolicy
+metadata:
+  name: web
+  namespace: shop
+spec:
+  targetRefs:
+    - {group: networking.istio.io, kind: VirtualService, name: web}
+  mode: Block
+  responses:
+    inspect: true
+    maxBytes: 65536`,
+  },
+];
+---
+<div class="tabs">
+  <fieldset class="tablist">
+    <legend class="visually-hidden">Route kind</legend>
+    {tabs.map((t, i) => (
+      <>
+        <input type="radio" name="route-kind" id={`tab-${t.id}`} value={t.id} checked={i === 0} />
+        <label for={`tab-${t.id}`}>{t.label}</label>
+      </>
+    ))}
+  </fieldset>
+  <div class="panels">
+    {tabs.map((t) => (
+      <section class:list={['panel', `panel-${t.id}`]} aria-label={`A WAFPolicy targeting an object of kind ${t.label}`}>
+        <div class="panel-meta">
+          <p><span class="k">Served by</span> {t.servedBy}</p>
+          <p class="shows">{t.shows}</p>
+        </div>
+        <Code code={t.code} lang="yaml" themes={{ light: 'github-light', dark: 'github-dark' }} />
+      </section>
+    ))}
+  </div>
+</div>
+
+<style>
+  .tabs {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    min-width: 0;
+  }
+  .tablist {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0.6rem;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-sunken);
+  }
+  .tablist input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+  }
+  .tablist label {
+    cursor: pointer;
+    padding: 0.4rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    font-weight: 600;
+  }
+  .tablist label:hover {
+    color: var(--text);
+  }
+  .tablist input:checked + label {
+    color: var(--text);
+    background: var(--bg-raised);
+    border-color: var(--border-strong);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .tablist input:focus-visible + label {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+  .panel {
+    padding: 1rem;
+  }
+  /* Browsers without :has() show every example, one under the other. */
+  @supports selector(:has(a)) {
+    .panel {
+      display: none;
+    }
+    .tabs:has(#tab-ingress:checked) .panel-ingress,
+    .tabs:has(#tab-ingressroute:checked) .panel-ingressroute,
+    .tabs:has(#tab-httproute:checked) .panel-httproute,
+    .tabs:has(#tab-virtualservice:checked) .panel-virtualservice {
+      display: block;
+    }
+  }
+  .panel-meta {
+    display: grid;
+    gap: 0.2rem;
+    margin: 0 0 0.8rem;
+    font-size: 0.92rem;
+  }
+  .panel-meta p {
+    margin: 0;
+  }
+  .k {
+    display: inline-block;
+    margin-right: 0.35rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .shows {
+    color: var(--text-muted);
+  }
+  .panel :global(pre) {
+    margin: 0;
+    font-size: 0.84rem;
+  }
+</style>

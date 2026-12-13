@@ -16,6 +16,7 @@ const nav = [
   { href: '/blog/', label: 'Blog' },
 ];
 const github = 'https://github.com/inkwall-dev/inkwall';
+const year = new Date().getUTCFullYear();
 ---
 <!doctype html>
 <html lang="en">
@@ -32,7 +33,9 @@ const github = 'https://github.com/inkwall-dev/inkwall';
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="theme-color" content="#3b4fd9" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#070910" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -44,6 +47,7 @@ const github = 'https://github.com/inkwall-dev/inkwall';
             <a href={n.href} aria-current={path.startsWith(n.href) ? 'page' : undefined}>{n.label}</a>
           ))}
           <a href={github} class="gh">GitHub</a>
+          <a href="/docs/getting-started/" class="start">Get started</a>
         </nav>
       </div>
     </header>
@@ -52,8 +56,35 @@ const github = 'https://github.com/inkwall-dev/inkwall';
     </main>
     <footer class="site-footer">
       <div class="container foot">
-        <p>Inkwall is open source under the Apache License 2.0. Built on <a href="https://coraza.io/">OWASP Coraza</a> and the <a href="https://coreruleset.org/">OWASP Core Rule Set</a>.</p>
-        <p><a href={github}>GitHub</a> · <a href="/docs/">Docs</a> · <a href="/blog/">Blog</a> · <a href="/rss.xml">RSS</a></p>
+        <div class="foot-brand">
+          <a class="brand" href="/" aria-label="Inkwall home"><Logo /> <span>Inkwall</span></a>
+          <p>
+            A Kubernetes-native web application firewall. Open source under the Apache License 2.0.
+            Built on <a href="https://coraza.io/">OWASP Coraza</a> and the <a href="https://coreruleset.org/">OWASP Core Rule Set</a>.
+          </p>
+        </div>
+        <nav class="foot-col" aria-label="Documentation">
+          <h2>Docs</h2>
+          <ul>
+            <li><a href="/docs/getting-started/">Getting started</a></li>
+            <li><a href="/docs/proxies/">Proxies</a></li>
+            <li><a href="/docs/production/">Production checklist</a></li>
+            <li><a href="/docs/roadmap/">Roadmap</a></li>
+          </ul>
+        </nav>
+        <nav class="foot-col" aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href={github}>GitHub</a></li>
+            <li><a href="https://github.com/inkwall-dev/inkwall/releases">Releases</a></li>
+            <li><a href="/blog/">Blog</a></li>
+            <li><a href="/rss.xml">RSS</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="container foot-base">
+        <p>© {year} The Inkwall Authors</p>
+        <p>Latest release: <a href="/blog/inkwall-v0-7-0/">v0.7.0</a></p>
       </div>
     </footer>
   </body>
@@ -63,66 +94,145 @@ const github = 'https://github.com/inkwall-dev/inkwall';
   .site-header {
     position: sticky;
     top: 0;
-    z-index: 5;
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
-    backdrop-filter: blur(8px);
-    border-bottom: 1px solid var(--border);
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg) 72%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
   }
   .bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 60px;
+    height: var(--header-h);
     gap: 1rem;
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.6rem;
     color: var(--text);
     text-decoration: none;
-    font-weight: 650;
-    font-size: 1.1rem;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    font-size: 1.12rem;
+    letter-spacing: -0.02em;
   }
-  nav {
+  .brand:hover {
+    color: var(--text);
+  }
+  .bar nav {
     display: flex;
-    gap: 1.25rem;
+    gap: 0.35rem;
     align-items: center;
   }
-  nav a {
+  .bar nav a {
     color: var(--text-muted);
     text-decoration: none;
-    font-weight: 500;
+    font-weight: 550;
+    font-size: 0.95rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: 8px;
   }
-  nav a:hover,
-  nav a[aria-current='page'] {
+  .bar nav a:hover,
+  .bar nav a[aria-current='page'] {
     color: var(--text);
+    background: var(--accent-soft);
   }
-  nav .gh {
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 0.25rem 0.8rem;
-    color: var(--text);
+  .bar nav .start {
+    margin-left: 0.4rem;
+    color: var(--on-accent);
+    background: var(--gradient-button);
+    font-weight: 650;
+  }
+  .bar nav .start:hover {
+    color: var(--on-accent);
+    background: var(--gradient-button);
+    box-shadow: 0 4px 18px var(--glow);
+  }
+  .bar nav a {
+    white-space: nowrap;
+  }
+  @media (max-width: 560px) {
+    .bar .brand span,
+    .bar nav .gh {
+      display: none;
+    }
+    .bar nav a {
+      padding: 0.4rem 0.55rem;
+    }
   }
   main {
     min-height: 70vh;
   }
   .site-footer {
     border-top: 1px solid var(--border);
-    margin-top: 5rem;
+    margin-top: 6rem;
     color: var(--text-muted);
-    font-size: 0.92rem;
+    font-size: 0.93rem;
+    background: linear-gradient(to bottom, var(--bg-sunken), var(--bg));
   }
   .foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    padding-top: 3rem;
+    padding-bottom: 2rem;
+  }
+  @media (min-width: 760px) {
+    .foot {
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 3rem;
+    }
+  }
+  .foot-brand {
+    grid-column: 1 / -1;
+  }
+  @media (min-width: 760px) {
+    .foot-brand {
+      grid-column: auto;
+    }
+  }
+  .foot-brand p {
+    margin: 0.8rem 0 0;
+    max-width: 46ch;
+  }
+  .foot-col h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+  .foot-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.4rem;
+  }
+  .foot-col a {
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .foot-col a:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+  .foot-base {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 0.5rem 2rem;
-    padding-top: 1.5rem;
-    padding-bottom: 2.5rem;
+    gap: 0.4rem 2rem;
+    padding-top: 1.2rem;
+    padding-bottom: 2.2rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-faint);
   }
-  .foot p {
+  .foot-base p {
     margin: 0;
+  }
+  .foot-base a {
+    color: var(--text-muted);
   }
 </style>
