@@ -1,7 +1,8 @@
 # Cloudflare Pages response headers. The site loads nothing from other
-# origins. Its only script, the landing page's copy button, is a file served
-# from the site itself (astro.config.mjs keeps scripts out of the HTML), so
-# script-src allows 'self' and no inline script.
+# origins. Its scripts (the theme switch, the copy buttons and the docs'
+# reading helpers) are files served from the site itself (astro.config.mjs
+# keeps scripts out of the HTML), so script-src allows 'self' and no inline
+# script.
 /*
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains

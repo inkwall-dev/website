@@ -5,9 +5,11 @@ import Logo from '../components/Logo.astro';
 interface Props {
   title: string;
   description: string;
+  // The docs' wider layout: the header and footer line up with it.
+  wide?: boolean;
 }
 
-const { title, description } = Astro.props;
+const { title, description, wide = false } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const fullTitle = title === 'Inkwall' ? 'Inkwall: a Kubernetes-native web application firewall' : `${title} · Inkwall`;
 const path = Astro.url.pathname;
@@ -41,7 +43,7 @@ const year = new Date().getUTCFullYear();
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <div class="container bar">
+      <div class:list={['container bar', { wide }]}>
         <a class="brand" href="/" aria-label="Inkwall home"><Logo /> <span>Inkwall</span></a>
         <nav aria-label="Main">
           {nav.map((n) => (
@@ -60,7 +62,7 @@ const year = new Date().getUTCFullYear();
       <slot />
     </main>
     <footer class="site-footer">
-      <div class="container foot">
+      <div class:list={['container foot', { wide }]}>
         <div class="foot-brand">
           <a class="brand" href="/" aria-label="Inkwall home"><Logo /> <span>Inkwall</span></a>
           <p>
@@ -87,7 +89,7 @@ const year = new Date().getUTCFullYear();
           </ul>
         </nav>
       </div>
-      <div class="container foot-base">
+      <div class:list={['container foot-base', { wide }]}>
         <p>© {year} The Inkwall Authors</p>
         <p>Latest release: <a href="/blog/inkwall-v0-7-0/">v0.7.0</a></p>
       </div>

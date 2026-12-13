@@ -2,8 +2,46 @@
 import Base from '../layouts/Base.astro';
 ---
 <Base title="Page not found" description="This page doesn't exist.">
-  <div class="container" style="padding-top: 4rem">
-    <h1>Page not found</h1>
-    <p>This page doesn't exist. Try the <a href="/docs/">docs</a> or the <a href="/">home page</a>.</p>
+  <div class="container lost">
+    <div class="card">
+      <p class="code gradient-text" aria-hidden="true">404</p>
+      <h1>Page not found</h1>
+      <p>This page doesn't exist. Try the <a href="/docs/">docs</a> or the <a href="/">home page</a>.</p>
+    </div>
   </div>
 </Base>
+
+<style>
+  .lost {
+    display: grid;
+    place-items: center;
+    min-height: calc(70vh - var(--header-h));
+    padding-top: 3rem;
+  }
+  .card {
+    width: min(100%, 40rem);
+    padding: clamp(2rem, 5vw, 3.5rem);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background:
+      radial-gradient(30rem 12rem at 50% 0%, var(--glow), transparent 70%),
+      var(--glass);
+    box-shadow: var(--shadow);
+    text-align: center;
+  }
+  .code {
+    margin: 0;
+    font-size: clamp(4rem, 12vw, 7rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.05em;
+  }
+  h1 {
+    margin: 0.8rem 0 0.6rem;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    letter-spacing: -0.03em;
+  }
+  p:not(.code) {
+    color: var(--text-muted);
+  }
+</style>

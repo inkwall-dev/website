@@ -1,39 +1,131 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import Reading from '../../components/Reading.astro';
+import Toc from '../../components/Toc.astro';
+import { readingTime } from '../../lib/reading-time';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('blog', ({ data }) => !data.draft);
-  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+  const posts = (await getCollection('blog', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+  );
+  return posts.map((post, i) => ({
+    params: { slug: post.id },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
 }
 
-const { post } = Astro.props;
-const { Content } = await render(post);
+const { post, newer, older } = Astro.props;
+const { Content, headings } = await render(post);
 const fmt = new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' });
+const hasToc = headings.filter((h) => h.depth === 2 || h.depth === 3).length > 1;
 ---
 <Base title={post.data.title} description={post.data.description}>
-  <article class="container prose post">
-    <p class="meta"><a href="/blog/">Blog</a> · <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time> · {post.data.author}</p>
-    <h1>{post.data.title}</h1>
-    <p class="lede">{post.data.description}</p>
-    <Content />
-  </article>
+  <Reading />
+  <div class:list={['container post-layout', { 'has-toc': hasToc }]}>
+    <article class="prose post" data-reading>
+      <header class="post-head">
+        <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a></nav>
+        <h1>{post.data.title}</h1>
+        <p class="lede">{post.data.description}</p>
+        <p class="meta">
+          <time datetime={post.data.date.toISOString()}>{fmt.format(post.data.date)}</time>
+          <span aria-hidden="true">·</span>
+          <span>{readingTime(post.body)} min read</span>
+          <span aria-hidden="true">·</span>
+          <span>{post.data.author}</span>
+        </p>
+      </header>
+      <Content />
+      {(newer || older) && (
+        <nav class="pager" aria-label="Newer and older posts">
+          {older && (
+            <a class="pager-link prev" href={`/blog/${older.id}/`}>
+              <span class="pager-dir">Older post</span>
+              <span class="pager-title">{older.data.title}</span>
+            </a>
+          )}
+          {newer && (
+            <a class="pager-link next" href={`/blog/${newer.id}/`}>
+              <span class="pager-dir">Newer post</span>
+              <span class="pager-title">{newer.data.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+    </article>
+    {hasToc && (
+      <aside class="toc-rail">
+        <div class="toc-sticky">
+          <Toc headings={headings} id="toc-title" />
+        </div>
+      </aside>
+    )}
+  </div>
 </Base>
 
 <style>
-  .post {
+  .post-layout {
     padding-top: 2.5rem;
   }
+  .toc-rail {
+    display: none;
+  }
+  @media (min-width: 1280px) {
+    .post-layout.has-toc {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 220px;
+      gap: 3.5rem;
+    }
+    .toc-rail {
+      display: block;
+    }
+    .toc-sticky {
+      position: sticky;
+      top: calc(var(--header-h) + 1.5rem);
+      max-height: calc(100vh - var(--header-h) - 3rem);
+      overflow-y: auto;
+      padding-bottom: 1rem;
+    }
+  }
+  .post-head {
+    margin-bottom: 2.2rem;
+    padding-bottom: 1.6rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .crumbs {
+    margin: 0 0 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .crumbs a {
+    text-decoration: none;
+  }
+  .crumbs a::before {
+    content: '← ' / '';
+  }
+  .crumbs a:hover {
+    text-decoration: underline;
+  }
+  .post-head .lede {
+    margin-bottom: 1rem;
+  }
   .meta {
-    display: inline-flex;
+    display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-    margin: 0 0 1rem;
-    padding: 0.25rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--glass);
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0;
     color: var(--text-muted);
-    font-size: 0.85rem;
+    font-size: 0.88rem;
+  }
+  .meta time {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .pager {
+    margin-top: 3.5rem;
+    padding-top: 1.6rem;
+    border-top: 1px solid var(--border);
   }
 </style>
