@@ -218,7 +218,7 @@ The chart ships a Prometheus Operator ServiceMonitor for the operator, a PodMoni
 alerts and a Grafana dashboard, all off by default. With the Prometheus Operator in the cluster:
 
 ```sh
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.2 \
   --namespace inkwall-system --reset-then-reuse-values \
   --set metrics.serviceMonitor.enabled=true \
   --set metrics.podMonitor.enabled=true \
@@ -283,7 +283,7 @@ does):
 ```sh
 kubectl create clusterrolebinding inkwall-metrics-prometheus \
   --clusterrole=inkwall-operator-metrics-reader --serviceaccount=monitoring:prometheus-k8s
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.2 \
   --namespace inkwall-system --reset-then-reuse-values --set metrics.secure.enabled=true
 ```
 

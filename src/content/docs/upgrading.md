@@ -56,9 +56,9 @@ If Argo CD or Flux installs the chart, change the chart version in Git instead
 Upgrade as in [Every upgrade](#every-upgrade), trying it with `--dry-run` first:
 
 ```sh
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.2 \
   --namespace inkwall-system --reset-then-reuse-values --dry-run
-helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.1 \
+helm upgrade inkwall oci://ghcr.io/inkwall-dev/charts/inkwall --version 0.7.2 \
   --namespace inkwall-system --reset-then-reuse-values
 kubectl -n inkwall-system rollout status deployment/inkwall-operator
 kubectl -n <traefik namespace> rollout restart deployment/<traefik>
