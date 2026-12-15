@@ -93,7 +93,7 @@ const integrations: { name: string; hook: string; state: State; note: string }[]
 const label: Record<State, string> = { works: 'Works today', progress: 'Next', planned: 'Planned' };
 
 const helm = `helm install inkwall oci://ghcr.io/inkwall-dev/charts/inkwall \\
-  --version 0.7.1 \\
+  --version 0.7.2 \\
   --namespace inkwall-system --create-namespace`;
 ---
 <Base
